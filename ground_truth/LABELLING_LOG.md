@@ -8,6 +8,20 @@ Newest entries first.
 
 ---
 
+## 2026-11-30: spring-petclinic-microservices @ e8b747a
+
+- **Repo:** `spring-petclinic-microservices` at `e8b747ab522721076cacb5cf688eb8a54ba8c5c9`, the dev set.
+- **Who:** labeller B (Abhishek), primary labeller for Person C's patterns, labelling from GUIDELINES.md only.
+  Done before looking at any rule or Claude output.
+- **Scope:** all 8 services.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `circuit-breaker-retry` | 4 | All in `api-gateway`: the default `CircuitBreaker` + `Retry` filters, the genai route breaker, `cbFactory.create`/`run` in `ApiGatewayController`, and the default Resilience4j config bean. `genai-service` has the resilience4j starter in `pom.xml` but never uses it, so it gets no label. |
+| `health-checks` | 5 | `api-gateway`, `customers-service`, `genai-service`, `vets-service`, `visits-service`: each declares `spring-boot-starter-actuator`. No custom `HealthIndicator` and no in-service probes. `admin-server`, `config-server` and `discovery-server` declare no actuator, so they get no labels. |
+| `saga` | 0 | No labels. No cross-service writes with compensation. The only near-miss is `genai-service` `VectorStoreController` `@EventListener`, which loads data at startup and isn't a saga. |
+---
+
 ## 2026-11-27: cs6510-checkout-microservices @ 241caa7
 
 - **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
