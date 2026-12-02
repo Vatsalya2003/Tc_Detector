@@ -1,0 +1,181 @@
+"""`tc-find`: Experiment 2, send every scanned file to Claude and write candidates.
+
+uv run tc-find --repo targets/spring-petclinic-microservices --patterns resilience --dry-run
+uv run tc-find --repo targets/spring-petclinic-microservices --patterns resilience \
+    --model claude-haiku-5-5 --group per-pattern --out results/petclinic/exp2/resilience.jsonl
+
+Writes candidates as JSON Lines to --out (score them like rule output), and every finding
+with Claude's evidence and confidence to <out>.findings.jsonl.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from tc_detector.llm.costlog import summarize
+from tc_detector.llm.find import (
+    FIND_PROMPTS,
+    FileJob,
+    batches,
+    estimate_tokens,
+    file_block,
+    find_in_file,
+    finding_row,
+    jobs,
+    pattern_block,
+    read_lines,
+    select_patterns,
+    to_candidates,
+)
+from tc_detector.llm.pricing import cost_usd
+from tc_detector.llm.wrapper import DEFAULT_MODEL, SMALL_MODEL, Attributor, Settings
+
+
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="tc-find", description=__doc__.splitlines()[0])
+    p.add_argument(
+        "--repo",
+        type=Path,
+        required=True,
+        help="the folder to scan (targets/<name>, plus its `path:` if targets.yaml has one)",
+    )
+    p.add_argument(
+        "--repo-name", help="the target's name in targets.yaml (default: the folder's name)"
+    )
+    p.add_argument("--commit", help="the pinned commit (default: the checkout's HEAD)")
+    p.add_argument(
+        "--patterns",
+        required=True,
+        help="an owner area (observability, contracts, resilience, abstraction), "
+        "'all', or pattern names separated by commas",
+    )
+    p.add_argument(
+        "--group",
+        default="together",
+        choices=["together", "per-pattern"],
+        help="all chosen patterns in one call per file, or one call per pattern per file",
+    )
+    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
+    p.add_argument("--prompt-version", default="find-v1", choices=sorted(FIND_PROMPTS))
+    p.add_argument("--limit", type=int, help="only the first N files (to try a few first)")
+    p.add_argument("--out", type=Path, help="candidates file to write (JSON Lines)")
+    p.add_argument(
+        "--dry-run", action="store_true", help="count calls and estimate cost; no API call"
+    )
+    p.add_argument(
+        "--show-prompt", action="store_true", help="with --dry-run, print the first request"
+    )
+    p.add_argument("--no-cache", action="store_true", help="always call the API, never store")
+    p.add_argument(
+        "--no-fallbacks", action="store_true", help="disable server-side refusal fallback"
+    )
+    p.add_argument("--cache-dir", type=Path, default=Path(".tc_cache"))
+    p.add_argument("--cost-log", type=Path, default=Path("results/cost_log.jsonl"))
+    args = p.parse_args(argv)
+    if not args.dry_run and args.out is None:
+        p.error("--out is required unless --dry-run")
+    return args
+
+
+def _dry_run(args: argparse.Namespace, todo: list[FileJob], texts: list[str], patterns) -> int:
+    calls, tokens_in, tokens_out = estimate_tokens(texts, patterns, args.group)
+    names = ", ".join(p.name for p in patterns)
+    print(f"files: {len(todo)}  patterns: {names}  group: {args.group}  calls: {calls}")
+    print(f"~input tokens: {tokens_in:,}  ~output tokens: {tokens_out:,} (rough, before caching)")
+    for model in dict.fromkeys([args.model, SMALL_MODEL, DEFAULT_MODEL]):
+        print(f"  {model}: ~${cost_usd(model, tokens_in, tokens_out):.2f}")
+    if args.show_prompt and todo:
+        prompt = FIND_PROMPTS[args.prompt_version]
+        job, lines = todo[0], texts[0].splitlines()
+        first = batches(patterns, args.group)[0]
+        print(f"\n--- system [{prompt.version}]\n{prompt.system}")
+        print(f"--- user block 1 (cached)\n{file_block(job.service, job.file, lines)}")
+        print(f"--- user block 2\n{pattern_block(prompt, first)}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        patterns = select_patterns(args.patterns)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+    from tc_detector.scanner import scan
+
+    repo_name = args.repo_name or args.repo.resolve().name
+    inventory = scan(args.repo, repo_name=repo_name, commit=args.commit)
+    todo = jobs(args.repo, inventory)[: args.limit]
+    file_lines = {(j.service, j.file): read_lines(j.path) for j in todo}
+    todo = [j for j in todo if file_lines[(j.service, j.file)]]  # empty files: nothing to find
+    texts = ["\n".join(file_lines[(j.service, j.file)]) for j in todo]
+
+    if args.dry_run:
+        return _dry_run(args, todo, texts, patterns)
+
+    from dotenv import find_dotenv, load_dotenv
+
+    load_dotenv(find_dotenv(usecwd=True))
+    import anthropic
+
+    settings = Settings(
+        model=args.model,
+        effort=args.effort,
+        fallbacks=not args.no_fallbacks,
+        use_cache=not args.no_cache,
+        cache_dir=args.cache_dir,
+        cost_log=args.cost_log,
+    )
+    attributor = Attributor(settings)
+    prompt = FIND_PROMPTS[args.prompt_version]
+    findings, errors, dropped, spent = [], 0, 0, 0.0
+    try:
+        for n, job in enumerate(todo, start=1):
+            lines = file_lines[(job.service, job.file)]
+            for batch in batches(patterns, args.group):
+                r = find_in_file(attributor, job, lines, batch, prompt)
+                findings.extend(r.findings)
+                dropped += r.dropped
+                spent += r.call.cost_usd
+                if r.call.error:
+                    errors += 1
+                    print(f"  {job.service}/{job.file}: {r.call.error}", file=sys.stderr)
+            print(
+                f"[{n}/{len(todo)}] {job.service}/{job.file}  findings so far: {len(findings)}"
+                f"  ${spent:.4f}",
+                file=sys.stderr,
+            )
+    except anthropic.AuthenticationError:
+        print("Authentication failed: is ANTHROPIC_API_KEY set in .env?", file=sys.stderr)
+        return 2
+
+    candidates = to_candidates(findings, file_lines, inventory.repo, inventory.commit)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("".join(c.to_json() + "\n" for c in candidates), encoding="utf-8")
+    log = args.out.with_suffix(".findings.jsonl")
+    log.write_text(
+        "".join(
+            json.dumps(finding_row(f, prompt.version, args.group), ensure_ascii=False) + "\n"
+            for f in findings
+        ),
+        encoding="utf-8",
+    )
+    print(
+        f"{len(findings)} findings -> {len(candidates)} candidates in {args.out} "
+        f"(findings with evidence: {log}); dropped {dropped}, failed calls {errors}, "
+        f"spent ${spent:.4f}",
+        file=sys.stderr,
+    )
+    if settings.cost_log and settings.cost_log.exists():
+        t = summarize(settings.cost_log)
+        print(f"[cost log {settings.cost_log}] total spent=${t['cost_usd']:.4f}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
