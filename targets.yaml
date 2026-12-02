@@ -22,6 +22,14 @@ targets:
     commit: 323993ce2519c6d02df63e08bf4458d123d3b611  # 2026-05-02
     role: dev-config
 
+  # Second dev repo: PetClinic has no event schemas or API specs. This one has 13 Avro
+  # schemas (message-schema-library/), a schema registry and 3 OpenAPI specs (*-api/).
+  # MIT. Latest master commit, 2025-12-29.
+  - name: ecommerce-app
+    url: https://github.com/ionutbalosin/ecommerce-app
+    commit: f0b60013ff2b1345847d5ec7f4fc232bb7afafc6  # 2025-12-29
+    role: dev
+
   # held-out test set: never tune rules on it; scored once, after Dec 1
   # Abhi's CS6510 checkout system. Latest main commit, 2026-11-03 (Week 6, event-driven).
   # The repo holds week1-monolith .. week6-events side by side; only week6-events is
