@@ -5,7 +5,7 @@ import json
 import pytest
 
 from tc_detector.contracts.label import save_labels
-from tc_detector.eval.score import evaluate, format_report, load_candidates, main
+from tc_detector.eval.score import evaluate, format_report, load_candidates, main, select
 from tests.eval.examples import WHOLE_FILE, cand, lbl
 
 FLAGS = {"pattern": "feature-flags", "category": "configurability", **WHOLE_FILE}
@@ -116,6 +116,53 @@ def test_report_with_nothing_to_score():
     assert "all             0     0     0          0      0        n/a     n/a" in text
 
 
+# ------------------------------------------------------------- select()
+
+
+def test_no_filter_keeps_everything():
+    assert select(CANDIDATES, LABELS) == (CANDIDATES, LABELS)
+
+
+def test_pattern_filter_drops_other_patterns_from_both_sides():
+    """Only the gateway items are left, so Overall is the gateway row, not the whole file."""
+    candidates, labels = select(CANDIDATES, LABELS, patterns=["gateway"])
+    assert candidates == CANDIDATES[:2]
+    assert labels == LABELS[:2]
+    overall = evaluate(candidates, labels).overall
+    assert (overall.candidates, overall.tc_labels, overall.precision, overall.recall) == (
+        2,
+        2,
+        0.5,
+        0.5,
+    )
+
+
+def test_category_filter():
+    candidates, labels = select(CANDIDATES, LABELS, categories=["configurability"])
+    assert candidates == CANDIDATES[2:]
+    assert labels == LABELS[2:]
+
+
+def test_several_names_and_both_filters_together():
+    """Names within one option are OR-ed; the two options are AND-ed."""
+    both = select(CANDIDATES, LABELS, patterns=["gateway", "feature-flags"])
+    assert both == (CANDIDATES, LABELS)
+    assert select(CANDIDATES, LABELS, ["gateway"], ["configurability"]) == ([], [])
+
+
+def test_a_name_that_matches_nothing_is_an_error_not_an_empty_report():
+    with pytest.raises(ValueError, match="--pattern gatway: matches no candidate or label"):
+        select(CANDIDATES, LABELS, patterns=["gateway", "gatway"])
+    with pytest.raises(ValueError, match="--category observability: matches no"):
+        select(CANDIDATES, LABELS, categories=["observability"])
+
+
+def test_a_pattern_that_only_has_labels_still_counts_as_present():
+    """A pattern the rules missed entirely is a real 0-recall result, not a typo."""
+    candidates, labels = select([], LABELS, patterns=["gateway"])
+    assert candidates == [] and labels == LABELS[:2]
+
+
 # ------------------------------------------------------------- the command line
 
 
@@ -147,3 +194,39 @@ def test_main_stops_with_a_clear_message_for_a_broken_file(tmp_path):
     with pytest.raises(SystemExit) as stopped:
         main(["--candidates", str(cands), "--labels", str(labels)])
     assert "line 1: bad candidate keys" in str(stopped.value.code)
+
+
+def test_main_filters_and_says_so_above_the_report(tmp_path, capsys):
+    cands = write_candidates(tmp_path / "run.jsonl", CANDIDATES)
+    labels = tmp_path / "labels.json"
+    save_labels(labels, LABELS)
+    main(["--candidates", str(cands), "--labels", str(labels), "--pattern", "gateway"])
+    expected = format_report(evaluate(CANDIDATES[:2], LABELS[:2]))
+    assert capsys.readouterr().out == f"Only pattern gateway\n\n{expected}\n"
+
+
+def test_main_names_both_filters(tmp_path, capsys):
+    cands = write_candidates(tmp_path / "run.jsonl", CANDIDATES)
+    labels = tmp_path / "labels.json"
+    save_labels(labels, LABELS)
+    args = ["--candidates", str(cands), "--labels", str(labels)]
+    main([*args, "--pattern", "gateway", "feature-flags", "--category", "abstraction"])
+    first_line = capsys.readouterr().out.split("\n", 1)[0]
+    assert first_line == "Only pattern gateway, feature-flags; category abstraction"
+
+
+def test_main_rejects_a_filter_that_matches_nothing(tmp_path):
+    cands = write_candidates(tmp_path / "run.jsonl", CANDIDATES)
+    labels = tmp_path / "labels.json"
+    save_labels(labels, LABELS)
+    with pytest.raises(SystemExit) as stopped:
+        main(["--candidates", str(cands), "--labels", str(labels), "--pattern", "gatway"])
+    assert str(stopped.value.code) == "error: --pattern gatway: matches no candidate or label"
+
+
+def test_main_rejects_an_unknown_category(tmp_path, capsys):
+    """Categories are a fixed list, so argparse catches a typo before anything is read."""
+    with pytest.raises(SystemExit) as stopped:
+        main(["--candidates", "x.jsonl", "--labels", "y.json", "--category", "observabilty"])
+    assert stopped.value.code == 2
+    assert "invalid choice: 'observabilty'" in capsys.readouterr().err
