@@ -171,5 +171,5 @@ What the labels already say about the test set (`LABELLING_LOG.md`):
 ## 8. Afterwards
 
 - #48 can merge. Neil then runs "context vs no context" on the dev set as its own experiment.
-- Any rule or prompt change that the test results suggest is future work and goes in the paper.
+- Any rule or prompt change that the test results suggest is written down as future work.
   It is never a re-run of this file.
