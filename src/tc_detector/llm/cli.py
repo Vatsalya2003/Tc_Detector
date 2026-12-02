@@ -78,6 +78,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.repo is not None and candidates:
         from tc_detector.scanner import scan
 
+        targets = sorted({f"{c['repo']}@{c['commit']}" for c in candidates})
+        if len(targets) > 1:
+            print(
+                f"--repo is one target, but the candidates come from {len(targets)}: "
+                f"{', '.join(targets)}. Split the file by repo and commit.",
+                file=sys.stderr,
+            )
+            return 2
         first = candidates[0]
         inventory = scan(args.repo, repo_name=first["repo"], commit=first["commit"])
         scanned = {"inventory": inventory, "facts": service_facts(args.repo, inventory)}

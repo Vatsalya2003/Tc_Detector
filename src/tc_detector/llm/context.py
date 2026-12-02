@@ -90,9 +90,22 @@ def repo_path(inventory: Inventory, candidate: dict[str, Any]) -> str | None:
 class ServiceFacts:
     role: str
     consumers: tuple[str, ...]
+    # True when the repo sends messages (Kafka, RabbitMQ, ...): callers over a topic or
+    # queue aren't matched, so the HTTP count is a lower bound, never "nobody calls it".
+    messaging: bool = False
 
     @property
     def consumers_text(self) -> str:
+        if self.messaging:
+            if not self.consumers:
+                return (
+                    "unknown: no HTTP callers found in this repo, and callers over "
+                    "messaging (Kafka/RabbitMQ topics or queues) are not checked"
+                )
+            return (
+                f"at least {len(self.consumers)} over HTTP ({', '.join(self.consumers)}); "
+                "callers over messaging are not checked"
+            )
         if not self.consumers:
             # Callers from outside the repo (browsers, other systems) can't be seen.
             return "0 services in this repo call it (outside callers can't be seen)"
@@ -120,6 +133,23 @@ _ROLES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 _BUSINESS = "business service"
 
+# Any of these in a service's build, config or Java text means services may also talk
+# over messaging, which _calls can't follow.
+_MESSAGING_SIGNS = (
+    "spring-kafka",
+    "spring-cloud-stream",
+    "spring-rabbit",
+    "spring-boot-starter-amqp",
+    "spring-jms",
+    "@KafkaListener",
+    "KafkaTemplate",
+    "@RabbitListener",
+    "RabbitTemplate",
+    "@JmsListener",
+    "JmsTemplate",
+    "StreamBridge",
+)
+
 
 def _read(path: Path) -> str:
     try:
@@ -137,12 +167,14 @@ def _service_text(repo: Path, inventory: Inventory, name: str) -> str:
 
 
 def _calls(text: str, name: str) -> bool:
-    """Does this text call the service `name` by name (URL, load-balanced URI, Feign)?"""
+    """Does this text call the service `name` by name (URL, Feign, discovery lookup)?"""
     n = re.escape(name)
     patterns = (
         rf"(?:lb|https?)://{n}(?![\w-])",  # lb://visits-service, http://config-server:8888
         rf"@FeignClient\([^)]*[\"']{n}[\"']",  # @FeignClient(name = "visits-service")
         rf"serviceId\s*[:=]\s*[\"']?{n}(?![\w-])",
+        # discoveryClient.getInstances("customers-service"), loadBalancerClient.choose("x")
+        rf"(?:getInstances|\.choose)\(\s*[\"']{n}[\"']",
     )
     return any(re.search(p, text) for p in patterns)
 
@@ -151,15 +183,17 @@ def service_facts(repo: Path | str, inventory: Inventory) -> dict[str, ServiceFa
     """Role and consumers of every service in the inventory.
 
     Consumers are the other services whose build, config or Java files call this one by
-    name. Calls from outside the repo (browsers, other systems) can't be seen.
+    name. Calls from outside the repo (browsers, other systems) can't be seen, and neither
+    can calls over messaging: if any service uses it, every count says so.
     """
     repo = Path(repo)
     texts = {s.name: _service_text(repo, inventory, s.name) for s in inventory.services}
+    messaging = any(sign in t for t in texts.values() for sign in _MESSAGING_SIGNS)
     facts = {}
     for name, text in texts.items():
         role = next((r for r, signs in _ROLES if any(s in text for s in signs)), _BUSINESS)
         users = tuple(sorted(o for o, t in texts.items() if o != name and _calls(t, name)))
-        facts[name] = ServiceFacts(role, users)
+        facts[name] = ServiceFacts(role, users, messaging)
     return facts
 
 

@@ -225,3 +225,14 @@ def test_cli_rejects_a_malformed_candidate_file(tmp_path, candidate):
     path.write_text(json.dumps({**candidate, "snippet": ""}), encoding="utf-8")
     with pytest.raises(ValueError):
         load_candidates(path)
+
+
+def test_cli_refuses_candidates_from_two_repos_with_one_repo_folder(tmp_path, candidate, capsys):
+    from tc_detector.llm.cli import main
+
+    fields = {k: v for k, v in candidate.items() if k not in ("id", "repo")}
+    other = Candidate.create(**fields, repo="other").to_dict()
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps([candidate, other]), encoding="utf-8")
+    assert main([str(path), "--repo", str(tmp_path), "--dry-run"]) == 2
+    assert "shop@abc1234" in capsys.readouterr().err

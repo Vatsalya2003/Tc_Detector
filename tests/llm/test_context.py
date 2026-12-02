@@ -58,6 +58,10 @@ FILES = {
     "orders-svc/src/main/java/shop/Stock.java": (
         'class Stock { String url = "lb://inventory/items"; }\n'
     ),
+    # A discovery lookup by name is a call too.
+    "edge-svc/src/main/java/shop/Lookup.java": (
+        'class Lookup { Object u = discoveryClient.getInstances("inventory").get(0); }\n'
+    ),
     "inventory-svc/pom.xml": "<project/>",
     "inventory-svc/src/main/resources/application.yml": APP_NAME.format("inventory"),
     "settings-svc/pom.xml": (
@@ -129,9 +133,28 @@ def test_roles_and_consumers_come_from_the_scanned_services(target):
     assert facts["settings"].role.startswith("config server")
     assert facts["orders"].role == "business service"  # lb:// call, but no routes
     assert facts["orders"].consumers == ("edge",)
-    assert facts["inventory"].consumers == ("orders",)
+    assert facts["inventory"].consumers == ("edge", "orders")  # getInstances + lb://
     assert facts["settings"].consumers_text == "1 (orders)"
     assert facts["edge"].consumers_text.startswith("0 services in this repo call it")
+
+
+def test_a_repo_with_messaging_never_claims_nobody_calls_a_service(tmp_path):
+    """Services that talk over Kafka have callers _calls can't see."""
+    files = {
+        "orders-svc/pom.xml": "<project><artifactId>spring-kafka</artifactId></project>",
+        "orders-svc/src/main/resources/application.yml": APP_NAME.format("orders"),
+        "billing-svc/pom.xml": "<project/>",
+        "billing-svc/src/main/resources/application.yml": APP_NAME.format("billing"),
+        "billing-svc/src/main/java/shop/Pay.java": 'class Pay { String u = "lb://orders"; }\n',
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    facts = service_facts(tmp_path, scan(tmp_path, repo_name="shop", commit="abc1234"))
+    assert facts["billing"].consumers_text.startswith("unknown: no HTTP callers found")
+    assert facts["orders"].consumers_text == (
+        "at least 1 over HTTP (billing); callers over messaging are not checked"
+    )
 
 
 def test_paths_resolve_through_the_scanner_not_folder_names():
