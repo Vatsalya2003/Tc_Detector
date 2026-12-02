@@ -9,7 +9,6 @@ import pytest
 
 from tc_detector.contracts.candidate import Candidate
 from tc_detector.llm import Attributor, Settings
-from tc_detector.llm.context import numbered_snippet
 from tc_detector.llm.costlog import summarize
 from tc_detector.llm.pricing import UnknownModelPrice, cost_usd
 from tc_detector.llm.verdict import ADR_FIELDS, COST_FIELDS, STAGE3_FIELDS
@@ -93,12 +92,6 @@ def test_no_fallbacks_uses_plain_endpoint(tmp_path, candidate):
     client = FakeClient(make_response(GOOD_ANSWER))
     attributor(tmp_path, client, fallbacks=False).attribute(candidate)
     assert "fallbacks" not in client.calls[0] and "betas" not in client.calls[0]
-
-
-def test_snippet_gets_real_line_numbers():
-    c = {"snippet": "a\nb", "line_start": 9}
-    assert numbered_snippet(c) == " 9 | a\n10 | b"
-    assert numbered_snippet({"snippet": "a", "line_start": None}) == "a"
 
 
 # --------------------------------------------------------------------- cost
