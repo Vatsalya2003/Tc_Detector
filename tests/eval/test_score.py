@@ -150,11 +150,21 @@ def test_several_names_and_both_filters_together():
     assert select(CANDIDATES, LABELS, ["gateway"], ["configurability"]) == ([], [])
 
 
-def test_a_name_that_matches_nothing_is_an_error_not_an_empty_report():
+def test_a_pattern_that_matches_nothing_is_an_error_not_an_empty_report():
     with pytest.raises(ValueError, match="--pattern gatway: matches no candidate or label"):
         select(CANDIDATES, LABELS, patterns=["gateway", "gatway"])
-    with pytest.raises(ValueError, match="--category observability: matches no"):
-        select(CANDIDATES, LABELS, categories=["observability"])
+
+
+def test_an_empty_category_is_a_result_not_an_error():
+    """A test set with no observability at all must still score its other categories."""
+    assert select(CANDIDATES, LABELS, categories=["observability"]) == ([], [])
+    both = select(CANDIDATES, LABELS, categories=["abstraction", "observability"])
+    assert both == (CANDIDATES[:2], LABELS[:2])
+
+
+def test_a_name_off_the_category_list_is_an_error():
+    with pytest.raises(ValueError, match="--category observabilty: not a category"):
+        select(CANDIDATES, LABELS, categories=["observabilty"])
 
 
 def test_a_pattern_that_only_has_labels_still_counts_as_present():

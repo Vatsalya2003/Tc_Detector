@@ -67,18 +67,18 @@ def select(
     """Keep only the candidates and labels in the given patterns and categories.
 
     An empty `patterns` or `categories` means "any". Given both, an item must match both.
-    Raises ValueError for a name that matches no candidate and no label, since that is
+    Raises ValueError for a pattern that matches no candidate and no label, since that is
     almost always a typo and would otherwise print an empty report that looks real.
+    Categories are a fixed list, so a category with nothing in it is a real result (e.g. a
+    test set with no instances of it), not an error; only a name off that list is.
     """
     candidates, labels = list(candidates), list(labels)
     patterns, categories = set(patterns), {str(c) for c in categories}
     items = [*candidates, *labels]
-    for option, wanted, seen in (
-        ("--pattern", patterns, {x.pattern for x in items}),
-        ("--category", categories, {str(x.category) for x in items}),
-    ):
-        if unknown := sorted(wanted - seen):
-            raise ValueError(f"{option} {', '.join(unknown)}: matches no candidate or label")
+    if unknown := sorted(patterns - {x.pattern for x in items}):
+        raise ValueError(f"--pattern {', '.join(unknown)}: matches no candidate or label")
+    if unknown := sorted(categories - {c.value for c in Category}):
+        raise ValueError(f"--category {', '.join(unknown)}: not a category")
 
     def keep(item: Candidate | Label) -> bool:
         return (not patterns or item.pattern in patterns) and (
