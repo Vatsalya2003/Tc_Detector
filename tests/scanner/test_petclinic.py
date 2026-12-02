@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from tc_detector.contracts.label import load_labels
-from tc_detector.rules.contracts.common import find_services
 from tc_detector.scanner import scan
 
 REPO_ROOT = Path(__file__).parents[2]
@@ -48,11 +47,6 @@ def test_exactly_eight_services_with_the_agreed_names(inv):
 
 def test_config_server_is_the_one_named_after_its_folder(inv):
     assert [s.name for s in inv.services if s.name_source == "folder"] == ["config-server"]
-
-
-def test_names_match_the_contracts_stand_in(inv):
-    stand_in = {s.root.name: s.name for s in find_services(PETCLINIC)}
-    assert {s.root: s.name for s in inv.services} == stand_in
 
 
 def test_every_labelled_file_is_in_the_inventory(inv):

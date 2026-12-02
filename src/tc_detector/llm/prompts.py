@@ -143,6 +143,107 @@ STAGE3_ABSTRACTION_V2 = Prompt(
 )
 
 
+# stage3-contracts-v1 (owner B, Abhi): stage3-v1 plus framing for the contracts rules
+# (immutable-data-contracts, versioned-api, event-schema-versioning): each pattern's
+# category, what "is_tc: true" means, and how to read each rule's snippet. No pattern
+# guidance: that is v2, so v1 is the baseline it is compared with. Same user template and
+# output schema as stage3-v1; only the system prompt grows, as one cacheable prefix.
+#
+# Built only from ground_truth/GUIDELINES.md and the rules' own documented decisions,
+# all of which predate the held-out labels. Nothing from the held-out repo goes in.
+#
+# Freeze rule, set before running (development set only): the version that confirms
+# more of the real candidates wins; on a tie, the one that rejects more hand-made
+# negatives; on a second tie, v1 (shorter, cheaper).
+_STAGE3_CONTRACTS_V1_SYSTEM = (
+    _STAGE3_V1_SYSTEM
+    + """
+
+The candidate comes from a rule for one of three contracts patterns. Use tc_category \
+api-stability for immutable-data-contracts and versioned-api, and modularity for \
+event-schema-versioning. "is_tc: true" means a candidate Technical Credit backed by the \
+evidence shown, not proven credit.
+
+Every candidate is one file. How to read the code snippet:
+- First line: the pattern, service and file.
+- immutable-data-contracts: one "type" line per data type in the file, giving its \
+contract signals (record, lombok @Value, ignoreUnknown) and its wire signs (Jackson \
+annotations, a dto/api/event-style folder or name, or the files that send or receive \
+it), with "note:" lines for caveats; then "source:" and the type's source lines.
+- versioned-api: a "spec:" line (OpenAPI/Swagger or protobuf), one "signal:" line per \
+version signal, "note:" lines, then "source:" and the head of the file.
+- event-schema-versioning: a "schema:" line (Avro or protobuf), one "signal:" line per \
+evolution sign (or "signal: none (schema file only)"), "note:" lines, then "source:" and \
+the head of the file."""
+)
+
+STAGE3_CONTRACTS_V1 = Prompt("stage3-contracts-v1", _STAGE3_CONTRACTS_V1_SYSTEM, _STAGE3_V1_USER)
+
+
+# stage3-contracts-v2 (owner B): v1 plus each pattern's guidance from
+# ground_truth/GUIDELINES.md (what makes it genuine, the benefit and conditions to explain),
+# a "what is NOT credit" step from the guideline's negatives and edge cases and the rules'
+# documented exclusions, and stage3-abstraction-v2's rule that tc_signals must appear in
+# the snippet.
+_STAGE3_CONTRACTS_V2_SYSTEM = (
+    _STAGE3_CONTRACTS_V1_SYSTEM
+    + """
+
+Pattern "immutable-data-contracts" (tc_category: api-stability)
+- Genuine TC: an object sent between services that can't be changed after creation or \
+tolerates new fields: a Java record, a class with Lombok @Value, or a type with \
+@JsonIgnoreProperties(ignoreUnknown = true). A record with a List or other collection \
+field is only shallowly immutable but still counts; say so in tc_conditions. A builder \
+nested inside a record doesn't change the verdict.
+- Benefit to explain: a service can add a field to the message, or a reader can ignore \
+fields it doesn't know, without breaking the other side, and no caller can change a \
+message after it is built.
+- Conditions: when the services on both sides of the call are changed and deployed \
+separately.
+
+Pattern "versioned-api" (tc_category: api-stability)
+- Genuine TC: the API contract is written down in a spec file that carries a version: \
+an OpenAPI or Swagger file with info.version and/or /v1/-style paths or base URL, or a \
+.proto file with a versioned package (petclinic.v1).
+- Benefit to explain: clients can see which version of the contract they depend on, and \
+a breaking change can ship as a new version next to the old one.
+- Conditions: when the API has several clients, or changes while old clients are still \
+running.
+
+Pattern "event-schema-versioning" (tc_category: modularity)
+- Genuine TC: events between services have a schema file that can evolve without \
+breaking readers: an Avro .avsc or a .proto file for an event. Fields with defaults \
+(Avro), field numbers (proto), reserved or deprecated fields, a schema registry, or a \
+version in the name or namespace are stronger evidence; a schema file alone still counts.
+- Benefit to explain: producers and consumers can evolve the event independently, and \
+old and new readers keep working when a field is added.
+- Conditions: when several services publish or consume the event and are deployed \
+separately.
+
+What is NOT credit. Check this list before you answer. If the evidence is only one of \
+these, set is_tc to false and name it in not_tc_reason:
+1. A persistence model: a JPA @Entity (or @Embeddable, @MappedSuperclass, @Table) or a \
+@Document, typically with setters. It is a database model, not a wire contract.
+2. A record used only inside one service, never sent over the wire, or a configuration \
+record (@ConfigurationProperties) read from properties.
+3. A controller with a path such as @RequestMapping("/owners") and no spec file: there \
+is no written contract and no version.
+4. The Maven or Gradle <version> in a build file: that is the build version, not the API \
+version.
+5. A spec file with no version and no versioned paths.
+6. A Java event class sent as plain JSON with no schema file.
+7. For event-schema-versioning: a .proto used only for request/response APIs (it \
+declares a service with rpcs). That belongs to versioned-api.
+Otherwise, judge the candidate by its pattern's "Genuine TC" line.
+
+Only list tc_signals that appear in the code snippet. Anything you can't verify from \
+the snippet (e.g. whether the other side ignores unknown fields, who reads the spec) \
+goes in tc_conditions as an assumption, not in tc_signals."""
+)
+
+STAGE3_CONTRACTS_V2 = Prompt("stage3-contracts-v2", _STAGE3_CONTRACTS_V2_SYSTEM, _STAGE3_V1_USER)
+
+
 _STAGE3_ADR_V1_SYSTEM = """\
 You are a software architecture expert writing Architecture Decision Records \
 (MADR 4.0) for Technical Credit (TC) found in a microservices system.
@@ -167,6 +268,13 @@ Conditions: {tc_conditions}"""
 STAGE3_ADR_V1 = Prompt("stage3-adr-v1", _STAGE3_ADR_V1_SYSTEM, _STAGE3_ADR_V1_USER)
 
 PROMPTS: dict[str, Prompt] = {
-    p.version: p for p in (STAGE3_V1, STAGE3_ABSTRACTION_V1, STAGE3_ABSTRACTION_V2)
+    p.version: p
+    for p in (
+        STAGE3_V1,
+        STAGE3_ABSTRACTION_V1,
+        STAGE3_ABSTRACTION_V2,
+        STAGE3_CONTRACTS_V1,
+        STAGE3_CONTRACTS_V2,
+    )
 }
 ADR_PROMPTS: dict[str, Prompt] = {p.version: p for p in (STAGE3_ADR_V1,)}
