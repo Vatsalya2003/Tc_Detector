@@ -51,6 +51,15 @@ class Settings:
     cost_log: Path | None = field(default_factory=lambda: Path("results/cost_log.jsonl"))
 
 
+def _user_content(user_text: str, prefix: str | None) -> str | list[dict[str, Any]]:
+    if prefix is None:
+        return user_text
+    return [
+        {"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": user_text},
+    ]
+
+
 @dataclass
 class CallResult:
     fields: dict[str, Any] | None
@@ -117,7 +126,13 @@ class Attributor:
         candidate_id: str,
         repeat: int,
         kind: str,
+        prefix: str | None = None,
     ) -> CallResult:
+        """One request, through the response cache and the cost log.
+
+        `prefix` (used by tc-find) is a first user block with its own cache breakpoint, so
+        several calls about the same file read that file from Anthropic's prompt cache.
+        """
         s = self.settings
         material = {
             "model": s.model,
@@ -130,6 +145,9 @@ class Attributor:
             "schema": schema,
             "repeat": repeat,
         }
+        if prefix is not None:
+            # Only when set, so every Stage 3 cache key stays exactly as it was.
+            material["prefix"] = prefix
         key = request_key(material)
         base_row = {
             "candidate_id": candidate_id,
@@ -169,7 +187,7 @@ class Attributor:
             "system": [
                 {"type": "text", "text": prompt.system, "cache_control": {"type": "ephemeral"}}
             ],
-            "messages": [{"role": "user", "content": user_text}],
+            "messages": [{"role": "user", "content": _user_content(user_text, prefix)}],
             "output_config": {
                 "effort": s.effort,
                 "format": {"type": "json_schema", "schema": schema},
