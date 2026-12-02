@@ -235,6 +235,72 @@ def test_dry_run_counts_calls_and_spends_nothing(target, capsys):
     assert "claude-haiku-5-5: ~$" in out
 
 
+TARGETS_YAML = """\
+targets:
+  - name: shop-dev
+    url: https://example.com/shop.git
+    commit: abc1234abc1234abc1234abc1234abc1234abc12
+    role: dev
+  - name: course-repo
+    url: https://example.com/course.git
+    commit: def5678def5678def5678def5678def5678def56
+    path: week6-events
+    role: test
+"""
+
+
+@pytest.fixture
+def workspace(tmp_path_factory: pytest.TempPathFactory, target: Path) -> Path:
+    """A repo root with targets.yaml, a dev target, and a held-out target with a `path:`."""
+    root = tmp_path_factory.mktemp("ws")  # outside `target`, which is copied from
+    (root / "targets.yaml").write_text(TARGETS_YAML, encoding="utf-8")
+    files = [f for f in target.rglob("*") if f.is_file()]
+    for dest in (root / "targets/shop-dev", root / "targets/course-repo/week6-events"):
+        for f in files:
+            (dest / f.relative_to(target)).parent.mkdir(parents=True, exist_ok=True)
+            (dest / f.relative_to(target)).write_bytes(f.read_bytes())
+    return root
+
+
+def _dry(root: Path, folder: str, *extra: str) -> int:
+    return main(
+        [
+            "--repo",
+            str(root / folder),
+            "--targets",
+            str(root / "targets.yaml"),
+            "--patterns",
+            "resilience",
+            "--dry-run",
+            *extra,
+        ]
+    )
+
+
+def test_repo_name_and_commit_come_from_targets_yaml(workspace, capsys):
+    """A `path:` target is named as targets.yaml says, not after its subfolder."""
+    assert _dry(workspace, "targets/course-repo/week6-events", "--held-out") == 0
+    assert "repo: course-repo @ def5678def56" in capsys.readouterr().err
+
+
+def test_the_held_out_target_needs_held_out(workspace, capsys):
+    assert _dry(workspace, "targets/course-repo/week6-events") == 2
+    assert "held-out test set" in capsys.readouterr().err
+
+
+def test_a_folder_that_is_no_target_needs_a_repo_name(workspace, capsys):
+    assert _dry(workspace, "targets/shop-dev/edge-svc") == 2
+    assert "pass --repo-name" in capsys.readouterr().err
+    assert _dry(workspace, "targets/shop-dev", "--repo-name", "other") == 2
+
+
+def test_big_files_are_skipped_and_listed(workspace, capsys):
+    assert _dry(workspace, "targets/shop-dev", "--max-chars", "100") == 0
+    out = capsys.readouterr()
+    assert "skipped 1 file(s) over 100 chars" in out.err  # the gateway application.yml
+    assert "files: 3" in out.out
+
+
 def test_estimate_scales_with_grouping():
     texts = ["x" * 3500]
     three = select_patterns("resilience")

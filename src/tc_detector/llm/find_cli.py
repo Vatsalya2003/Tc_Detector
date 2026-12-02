@@ -12,17 +12,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 from tc_detector.llm.costlog import summarize
 from tc_detector.llm.find import (
     FIND_PROMPTS,
+    MAX_FILE_CHARS,
     FileJob,
     batches,
     estimate_tokens,
     file_block,
     find_in_file,
+    find_target,
     finding_row,
     jobs,
     pattern_block,
@@ -43,9 +46,25 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="the folder to scan (targets/<name>, plus its `path:` if targets.yaml has one)",
     )
     p.add_argument(
-        "--repo-name", help="the target's name in targets.yaml (default: the folder's name)"
+        "--repo-name",
+        help="the repo name candidates get (default: read from targets.yaml; required for a "
+        "folder that isn't a target there)",
     )
-    p.add_argument("--commit", help="the pinned commit (default: the checkout's HEAD)")
+    p.add_argument(
+        "--commit", help="the commit (default: the pin in targets.yaml, else the checkout's HEAD)"
+    )
+    p.add_argument("--targets", type=Path, default=Path("targets.yaml"), help=argparse.SUPPRESS)
+    p.add_argument(
+        "--held-out",
+        action="store_true",
+        help="allow a `role: test` target; it is scored once, so never use this while tuning",
+    )
+    p.add_argument(
+        "--max-chars",
+        type=int,
+        default=MAX_FILE_CHARS,
+        help=f"skip (and list) files bigger than this (default {MAX_FILE_CHARS:,})",
+    )
     p.add_argument(
         "--patterns",
         required=True,
@@ -58,7 +77,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         choices=["together", "per-pattern"],
         help="all chosen patterns in one call per file, or one call per pattern per file",
     )
-    p.add_argument("--model", default=DEFAULT_MODEL)
+    # Haiku by default: one call per file adds up, and dev runs should be cheap. Pass
+    # --model claude-sonnet-5-5 for the Sonnet arm of a comparison.
+    p.add_argument("--model", default=SMALL_MODEL)
     p.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
     p.add_argument("--prompt-version", default="find-v1", choices=sorted(FIND_PROMPTS))
     p.add_argument("--limit", type=int, help="only the first N files (to try a few first)")
@@ -98,6 +119,35 @@ def _dry_run(args: argparse.Namespace, todo: list[FileJob], texts: list[str], pa
     return 0
 
 
+def resolve_target(args: argparse.Namespace) -> tuple[str, str | None]:
+    """(repo name, commit) for the scanned folder. Raises ValueError with what to fix."""
+    target = find_target(args.repo, args.targets)
+    if target is None:
+        if not args.repo_name:
+            raise ValueError(
+                f"{args.repo} is not a scanned folder in {args.targets}; pass --repo-name "
+                "(and --commit) so candidates match the labels"
+            )
+        return args.repo_name, args.commit
+    if args.repo_name and args.repo_name != target.name:
+        raise ValueError(f"--repo-name {args.repo_name} but {args.targets} says {target.name}")
+    if target.role == "test" and not args.held_out:
+        raise ValueError(
+            f"{target.name} is the held-out test set (scored once, never tuned on); "
+            "pass --held-out only for the agreed held-out run"
+        )
+    commit = args.commit or target.commit
+    head = subprocess.run(
+        ["git", "-C", str(args.repo), "rev-parse", "HEAD"], capture_output=True, text=True
+    ).stdout.strip()
+    if head and head != commit:
+        raise ValueError(
+            f"{args.repo} is checked out at {head[:12]}, but the run is for {commit[:12]}; "
+            "run scripts/clone_targets.py so line numbers match the labels"
+        )
+    return target.name, commit
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
@@ -106,14 +156,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
 
+    try:
+        repo_name, commit = resolve_target(args)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
     from tc_detector.scanner import scan
 
-    repo_name = args.repo_name or args.repo.resolve().name
-    inventory = scan(args.repo, repo_name=repo_name, commit=args.commit)
+    inventory = scan(args.repo, repo_name=repo_name, commit=commit)
     todo = jobs(args.repo, inventory)[: args.limit]
     file_lines = {(j.service, j.file): read_lines(j.path) for j in todo}
     todo = [j for j in todo if file_lines[(j.service, j.file)]]  # empty files: nothing to find
+    too_big = [j for j in todo if len("\n".join(file_lines[(j.service, j.file)])) > args.max_chars]
+    if too_big:
+        print(f"skipped {len(too_big)} file(s) over {args.max_chars:,} chars:", file=sys.stderr)
+        for j in too_big:
+            print(f"  {j.service}/{j.file}", file=sys.stderr)
+        todo = [j for j in todo if j not in too_big]
     texts = ["\n".join(file_lines[(j.service, j.file)]) for j in todo]
+    print(f"repo: {inventory.repo} @ {inventory.commit[:12]}", file=sys.stderr)
 
     if args.dry_run:
         return _dry_run(args, todo, texts, patterns)

@@ -226,6 +226,38 @@ def pattern_block(prompt: Prompt, patterns: list[PatternDef]) -> str:
 
 # ---------------------------------------------------------------------- the files
 
+# Bigger files are skipped and listed, so one generated or vendored file can't blow the
+# cost or the context. PetClinic's largest scanned file is about 9 KB.
+MAX_FILE_CHARS = 40_000
+
+
+@dataclass(frozen=True)
+class Target:
+    name: str
+    commit: str
+    role: str  # dev, dev-config or test
+
+
+def find_target(folder: Path, targets_file: Path) -> Target | None:
+    """The targets.yaml entry whose scanned folder (targets/<name>[/<path>]) is `folder`.
+
+    Labels name the repo as targets.yaml does, so guessing from the folder name would
+    give a subfolder target (path: week6-events) the wrong repo name and silent 0 scores.
+    """
+    import yaml
+
+    if not targets_file.is_file():
+        return None
+    data = yaml.safe_load(targets_file.read_text(encoding="utf-8")) or {}
+    want = folder.resolve()
+    for t in data.get("targets") or []:
+        scanned = targets_file.parent / "targets" / t["name"]
+        if t.get("path"):
+            scanned = scanned / t["path"]
+        if scanned.resolve() == want:
+            return Target(t["name"], str(t["commit"]), t.get("role", "dev"))
+    return None
+
 
 @dataclass(frozen=True)
 class FileJob:
