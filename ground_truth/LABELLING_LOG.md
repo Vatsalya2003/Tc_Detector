@@ -8,6 +8,28 @@ Newest entries first.
 
 ---
 
+## 2026-11-30: cs6510-checkout-microservices @ 241caa7
+
+- **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
+  (path `week6-events`), the held-out test set.
+- **Who:** labeller B (Abhishek), Job C: primary labeller for Person C's patterns, labelling from GUIDELINES.md only.
+  Done before looking at any rule or Claude output.
+- **Scope:** all 8 services found by the scanner (listed in the 2026-11-27 entry below).
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `circuit-breaker-retry` | 0 | No Resilience4j, breaker, `@Retry`/`@Retryable` or retry filter in any `pom.xml`, config or code. Near-misses skipped, all in `service-support`: `QueryClient` has a timeout but no retry or breaker (the guideline's "timeout alone" negative). `ConsumerLoop` re-runs a failed batch of its own local handling, which is not a call to another service. `TopicBootstrap` and `CatalogTopicReader` are startup wait loops on the broker and the catalog topic. |
+| `health-checks` | 0 | No `spring-boot-starter-actuator`, `HealthIndicator`, health endpoint or probe in any service. The only health checks are in the root `docker-compose.yml`, which is outside any service (known limitation). |
+| `saga` | 0 | No labels. Week 6 removed week 5's saga: `TransactionApplication` and `BasketStatus` say the stock writer now applies a whole basket in one step, so there's nothing to compensate. A `CANCELLED` basket is a status, not an undo step. |
+
+- **No rule run:** no rule output for this repo was looked at.
+- **Consequence:** the `automation` category has no positive instances in the test set, so its recall can't be measured.
+  `modularity` has none from `saga`. Whether it has any depends on B's `event-schema-versioning` labels (A is primary).
+- **Job C is finished:** with 0 primary labels there's nothing for A to sample and nothing for D to tie-break.
+- **Still no label file:** none was created, because A's primary labels for B's patterns and C's primary labels for D's patterns are still outstanding.
+
+---
+
 ## 2026-11-27: cs6510-checkout-microservices @ 241caa7
 
 - **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
