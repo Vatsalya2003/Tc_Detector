@@ -2,7 +2,7 @@
 
     uv run tc-rules-observability --repo ../spring-petclinic-microservices
 
-The repo is scanned once and the inventory is shared by both rules.
+The repo is scanned once and the inventory is shared by all three rules.
 """
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from tc_detector.rules.observability import distributed_tracing, structured_logging
+from tc_detector.rules.observability import custom_metrics, distributed_tracing, structured_logging
 from tc_detector.scanner import scan
 
-RULES = (distributed_tracing, structured_logging)
+RULES = (distributed_tracing, structured_logging, custom_metrics)
 
 
 def main(argv: list[str] | None = None) -> int:

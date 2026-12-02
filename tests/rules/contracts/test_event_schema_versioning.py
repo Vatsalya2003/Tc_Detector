@@ -8,6 +8,7 @@ from pathlib import Path
 
 from tc_detector.contracts.candidate import SNIPPET_MAX_CHARS, Candidate, Category, Unit
 from tc_detector.rules.contracts.event_schema_versioning import PATTERN, RULE_ID, detect, main
+from tc_detector.scanner import scan
 
 COMMIT = "0" * 40
 SVC = "shop-visits"  # service folder; named visits-service by its application.yml
@@ -310,3 +311,17 @@ def test_main_prints_json_lines(tmp_path, capsys):
         c = Candidate.from_json(line)
         assert c.to_dict() == json.loads(line)
         assert c.unit == Unit.FILE
+
+
+# ------------------------------------------------------------- the scanner
+
+
+def test_a_passed_in_inventory_is_used_instead_of_a_new_scan(tmp_path, monkeypatch):
+    """Services and files come from the scanner; a shared inventory is not scanned again."""
+    avsc = '{"type": "record", "name": "VisitCreated", "fields": []}'
+    repo = write(tmp_path, {f"{SVC}/src/main/avro/visit.avsc": avsc})
+    inventory = scan(repo, "demo", COMMIT)
+    expected = detect(repo, "demo", COMMIT)
+    assert expected
+    monkeypatch.setattr("tc_detector.rules.contracts.common.scan", None)  # would fail if called
+    assert detect(repo, inventory=inventory) == expected

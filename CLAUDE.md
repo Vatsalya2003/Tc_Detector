@@ -44,7 +44,7 @@ src/tc_detector/
   cli.py                entry point
 schemas/                JSON Schemas
 tests/                  mirrors src/
-ground_truth/           human labels (planned)
+ground_truth/           human labels, one JSON file per repo
 results/                run outputs
 docs/decisions/         decision records (planned)
 targets.yaml            pinned target repos
