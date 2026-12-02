@@ -7,6 +7,13 @@ Run it from the repo root (both options take one or more files):
 Candidates files are JSON Lines (one candidate per line), which is what the rules print.
 Label files are a JSON list, read by load_labels() from contracts/.
 
+To score only some patterns or categories, e.g. one owner's dev-set run against the shared
+label file, add --pattern and/or --category (each takes one or more names). Candidates and
+labels outside the selection are dropped before matching, so the Overall row covers only
+what you selected:
+    uv run python -m tc_detector.eval.score --candidates run.jsonl \\
+        --labels ground_truth/petclinic.json --category observability
+
 Read matching.py and metrics.py first; this file only loads files, calls them, and prints.
 """
 
@@ -19,7 +26,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from tc_detector.contracts.candidate import Candidate
+from tc_detector.contracts.candidate import Candidate, Category
 from tc_detector.contracts.label import Label, load_labels
 from tc_detector.eval.matching import match
 from tc_detector.eval.metrics import Score, score_by, score_overall
@@ -49,6 +56,36 @@ def load_candidates(path: str | Path) -> list[Candidate]:
         except (TypeError, ValueError) as error:
             raise ValueError(f"{where}: {error}") from error
     return candidates
+
+
+def select(
+    candidates: Iterable[Candidate],
+    labels: Iterable[Label],
+    patterns: Iterable[str] = (),
+    categories: Iterable[str] = (),
+) -> tuple[list[Candidate], list[Label]]:
+    """Keep only the candidates and labels in the given patterns and categories.
+
+    An empty `patterns` or `categories` means "any". Given both, an item must match both.
+    Raises ValueError for a pattern that matches no candidate and no label, since that is
+    almost always a typo and would otherwise print an empty report that looks real.
+    Categories are a fixed list, so a category with nothing in it is a real result (e.g. a
+    test set with no instances of it), not an error; only a name off that list is.
+    """
+    candidates, labels = list(candidates), list(labels)
+    patterns, categories = set(patterns), {str(c) for c in categories}
+    items = [*candidates, *labels]
+    if unknown := sorted(patterns - {x.pattern for x in items}):
+        raise ValueError(f"--pattern {', '.join(unknown)}: matches no candidate or label")
+    if unknown := sorted(categories - {c.value for c in Category}):
+        raise ValueError(f"--category {', '.join(unknown)}: not a category")
+
+    def keep(item: Candidate | Label) -> bool:
+        return (not patterns or item.pattern in patterns) and (
+            not categories or str(item.category) in categories
+        )
+
+    return [c for c in candidates if keep(c)], [lbl for lbl in labels if keep(lbl)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,15 +166,37 @@ def main(argv: list[str] | None = None) -> None:
         type=Path,
         help="label file(s), one per repo, e.g. ground_truth/petclinic.json",
     )
+    parser.add_argument(
+        "--pattern",
+        nargs="+",
+        default=[],
+        metavar="PATTERN",
+        help="score only these patterns, e.g. custom-metrics distributed-tracing",
+    )
+    parser.add_argument(
+        "--category",
+        nargs="+",
+        default=[],
+        choices=[c.value for c in Category],
+        metavar="CATEGORY",
+        help="score only these categories: " + ", ".join(c.value for c in Category),
+    )
     args = parser.parse_args(argv)
 
     try:
         candidates = [c for path in args.candidates for c in load_candidates(path)]
         labels = [lbl for path in args.labels for lbl in load_labels(path)]
+        candidates, labels = select(candidates, labels, args.pattern, args.category)
     except (OSError, ValueError) as error:
-        # A missing or broken file: one clear line on stderr, exit code 1, no traceback.
+        # A missing or broken file, or a filter that matches nothing: one clear line on
+        # stderr, exit code 1, no traceback.
         sys.exit(f"error: {error}")
 
+    # Say what was left out, so a saved report can't be mistaken for a full one.
+    filters = [f"pattern {', '.join(args.pattern)}"] if args.pattern else []
+    filters += [f"category {', '.join(args.category)}"] if args.category else []
+    if filters:
+        print(f"Only {'; '.join(filters)}\n")
     print(format_report(evaluate(candidates, labels)))
 
 
