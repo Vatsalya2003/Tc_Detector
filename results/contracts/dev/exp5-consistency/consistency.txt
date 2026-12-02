@@ -1,0 +1,8 @@
+petclinic: 17 candidates x 5 = 85 answers; is_tc flipped on 3; category changed on 0; confidence moved on 5
+  customers-service/OwnerRequest.java: yes 4/5, confidence [2, 2, 2, 2, 2]
+  customers-service/PetRequest.java: yes 2/5, confidence [2, 3, 2, 2, 2]
+  genai-service/PetclinicTools.java: yes 0/5, confidence [2, 4, 4, 3, 2]
+  genai-service/Vet.java: yes 4/5, confidence [2, 3, 3, 3, 3]
+  real candidates rejected on all 5 repeats: ['genai-service/PetclinicTools.java']
+  real candidates confirmed by majority (>=3/5): 15/17
+negatives: 8 candidates x 5 = 40 answers; is_tc flipped on 0; category changed on 1; confidence moved on 2
