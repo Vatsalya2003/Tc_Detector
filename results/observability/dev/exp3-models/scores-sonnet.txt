@@ -1,0 +1,19 @@
+## rules + Claude (sonnet, stage3-observability-v2) (PetClinic)
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             8     8     0         33      8       1.00    0.24
+
+By pattern
+group                     candidates    TP    FP  TC labels  found  precision  recall
+custom-metrics                     3     3     0          3      3       1.00    1.00
+distributed-tracing                5     5     0          5      5       1.00    1.00
+externalised-config                0     0     0          7      0        n/a    0.00
+gateway                            0     0     0          1      0        n/a    0.00
+immutable-data-contracts           0     0     0         17      0        n/a    0.00
+
+By category
+group            candidates    TP    FP  TC labels  found  precision  recall
+abstraction               0     0     0          1      0        n/a    0.00
+api-stability             0     0     0         17      0        n/a    0.00
+configurability           0     0     0          7      0        n/a    0.00
+observability             8     8     0          8      8       1.00    1.00
