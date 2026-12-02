@@ -143,6 +143,192 @@ STAGE3_ABSTRACTION_V2 = Prompt(
 )
 
 
+# stage3-observability-v1 (owner A, Vatsalya): stage3-v1 plus framing for the observability
+# rules (distributed-tracing, structured-logging, custom-metrics): the category, what
+# "is_tc: true" means, and how to read each rule's snippet. No pattern guidance: that is
+# v2, so v1 is the baseline it is compared with. Same user template and output schema as
+# stage3-v1; only the system prompt grows, and it stays one stable, cacheable prefix.
+_STAGE3_OBSERVABILITY_V1_SYSTEM = (
+    _STAGE3_V1_SYSTEM
+    + """
+
+The candidate comes from a rule for one of three observability patterns: \
+distributed-tracing, structured-logging or custom-metrics. Use tc_category \
+observability. "is_tc: true" means a candidate Technical Credit backed by the evidence \
+shown, not proven credit.
+
+How to read the code snippet:
+- distributed-tracing (one candidate per service): the rule's evidence, one "signal:" \
+line per finding, naming the file and line it came from.
+- structured-logging (one candidate per file): a header line, one "signal:" line per \
+finding, then the file's source lines around each finding, numbered.
+- custom-metrics (one candidate per annotation or statement): the exact source lines of \
+the annotation, or of the statement that creates the meter, numbered."""
+)
+
+STAGE3_OBSERVABILITY_V1 = Prompt(
+    "stage3-observability-v1", _STAGE3_OBSERVABILITY_V1_SYSTEM, _STAGE3_V1_USER
+)
+
+
+# stage3-observability-v2 (owner A): v1 plus each pattern's guidance from
+# ground_truth/GUIDELINES.md (what makes it genuine, and the benefit and conditions to
+# explain) and a "what is NOT credit" step built from the guideline's negatives and edge
+# cases.
+_STAGE3_OBSERVABILITY_V2_SYSTEM = (
+    _STAGE3_OBSERVABILITY_V1_SYSTEM
+    + """
+
+Pattern "distributed-tracing"
+- Genuine TC: requests carry a trace across services, so one call can be followed end \
+to end. A tracing dependency in the service's build file (spring-boot-starter-zipkin, \
+micrometer-tracing-bridge-*, OpenTelemetry) counts on its own, with no tracing code. So \
+does explicit tracing code: @Observed or @NewSpan, or a manual span (tracer.nextSpan()).
+- Benefit to explain: a slow or failing request can be followed through every service \
+it touches, from one trace instead of a search through each service's logs.
+- Conditions: when a request spans several services and its latency or errors must be \
+diagnosed in production.
+
+Pattern "structured-logging"
+- Genuine TC: logs carry a correlation or trace ID across services, set up explicitly: \
+MDC.put of a correlation or trace ID (e.g. MDC.put("correlationId", ...)), or a log \
+pattern that includes traceId or correlationId (e.g. %X{traceId} in logback, or in \
+logging.pattern.*).
+- Benefit to explain: every log line of one request can be found, across all services, \
+by a single ID.
+- Conditions: when a failure must be followed through several services' logs.
+
+Pattern "custom-metrics"
+- Genuine TC: the app defines its own named metrics for business operations: @Timed or \
+@Counted on a class or method, or a MeterRegistry counter, timer or gauge \
+(meterRegistry.counter(...), .timer(...), .gauge(...), Counter.builder(...), \
+Timer.builder(...), Gauge.builder(...)).
+- Benefit to explain: a business operation's latency or volume can be watched and \
+alerted on by its own name, without new code.
+- Conditions: when that operation's speed or volume matters for alerts, capacity or \
+service-level objectives.
+
+What is NOT credit. Check this list before you answer. If the evidence is only one of \
+these, set is_tc to false and name it in not_tc_reason:
+1. A metrics registry dependency such as micrometer-registry-prometheus: it only \
+exports metrics, defines none, and is not tracing.
+2. A Zipkin server, or any tracing backend in docker-compose: it is infrastructure \
+outside the service, and gives the service no tracing.
+3. Reactor context-propagation on its own (the dependency, or \
+reactor.context-propagation: auto): it only passes context between threads.
+4. A commonTags customizer, which adds a tag to all metrics but defines no new metric; \
+or a TimedAspect or CountedAspect bean, which only makes @Timed and @Counted work.
+5. Plain log statements, a default logback configuration (Spring's base.xml), log \
+levels, or a JSON log encoder without a trace or correlation ID: structured logging \
+needs an explicit correlation or trace ID.
+Otherwise, judge the candidate by its pattern's "Genuine TC" line."""
+)
+
+STAGE3_OBSERVABILITY_V2 = Prompt(
+    "stage3-observability-v2", _STAGE3_OBSERVABILITY_V2_SYSTEM, _STAGE3_V1_USER
+)
+
+# stage3-contracts-v1 (owner B, Abhi): stage3-v1 plus framing for the contracts rules
+# (immutable-data-contracts, versioned-api, event-schema-versioning): each pattern's
+# category, what "is_tc: true" means, and how to read each rule's snippet. No pattern
+# guidance: that is v2, so v1 is the baseline it is compared with. Same user template and
+# output schema as stage3-v1; only the system prompt grows, as one cacheable prefix.
+#
+# Built only from ground_truth/GUIDELINES.md and the rules' own documented decisions,
+# all of which predate the held-out labels. Nothing from the held-out repo goes in.
+#
+# Freeze rule, set before running (development set only): the version that confirms
+# more of the real candidates wins; on a tie, the one that rejects more hand-made
+# negatives; on a second tie, v1 (shorter, cheaper).
+_STAGE3_CONTRACTS_V1_SYSTEM = (
+    _STAGE3_V1_SYSTEM
+    + """
+
+The candidate comes from a rule for one of three contracts patterns. Use tc_category \
+api-stability for immutable-data-contracts and versioned-api, and modularity for \
+event-schema-versioning. "is_tc: true" means a candidate Technical Credit backed by the \
+evidence shown, not proven credit.
+
+Every candidate is one file. How to read the code snippet:
+- First line: the pattern, service and file.
+- immutable-data-contracts: one "type" line per data type in the file, giving its \
+contract signals (record, lombok @Value, ignoreUnknown) and its wire signs (Jackson \
+annotations, a dto/api/event-style folder or name, or the files that send or receive \
+it), with "note:" lines for caveats; then "source:" and the type's source lines.
+- versioned-api: a "spec:" line (OpenAPI/Swagger or protobuf), one "signal:" line per \
+version signal, "note:" lines, then "source:" and the head of the file.
+- event-schema-versioning: a "schema:" line (Avro or protobuf), one "signal:" line per \
+evolution sign (or "signal: none (schema file only)"), "note:" lines, then "source:" and \
+the head of the file."""
+)
+
+STAGE3_CONTRACTS_V1 = Prompt("stage3-contracts-v1", _STAGE3_CONTRACTS_V1_SYSTEM, _STAGE3_V1_USER)
+
+
+# stage3-contracts-v2 (owner B): v1 plus each pattern's guidance from
+# ground_truth/GUIDELINES.md (what makes it genuine, the benefit and conditions to explain),
+# a "what is NOT credit" step from the guideline's negatives and edge cases and the rules'
+# documented exclusions, and stage3-abstraction-v2's rule that tc_signals must appear in
+# the snippet.
+_STAGE3_CONTRACTS_V2_SYSTEM = (
+    _STAGE3_CONTRACTS_V1_SYSTEM
+    + """
+
+Pattern "immutable-data-contracts" (tc_category: api-stability)
+- Genuine TC: an object sent between services that can't be changed after creation or \
+tolerates new fields: a Java record, a class with Lombok @Value, or a type with \
+@JsonIgnoreProperties(ignoreUnknown = true). A record with a List or other collection \
+field is only shallowly immutable but still counts; say so in tc_conditions. A builder \
+nested inside a record doesn't change the verdict.
+- Benefit to explain: a service can add a field to the message, or a reader can ignore \
+fields it doesn't know, without breaking the other side, and no caller can change a \
+message after it is built.
+- Conditions: when the services on both sides of the call are changed and deployed \
+separately.
+
+Pattern "versioned-api" (tc_category: api-stability)
+- Genuine TC: the API contract is written down in a spec file that carries a version: \
+an OpenAPI or Swagger file with info.version and/or /v1/-style paths or base URL, or a \
+.proto file with a versioned package (petclinic.v1).
+- Benefit to explain: clients can see which version of the contract they depend on, and \
+a breaking change can ship as a new version next to the old one.
+- Conditions: when the API has several clients, or changes while old clients are still \
+running.
+
+Pattern "event-schema-versioning" (tc_category: modularity)
+- Genuine TC: events between services have a schema file that can evolve without \
+breaking readers: an Avro .avsc or a .proto file for an event. Fields with defaults \
+(Avro), field numbers (proto), reserved or deprecated fields, a schema registry, or a \
+version in the name or namespace are stronger evidence; a schema file alone still counts.
+- Benefit to explain: producers and consumers can evolve the event independently, and \
+old and new readers keep working when a field is added.
+- Conditions: when several services publish or consume the event and are deployed \
+separately.
+
+What is NOT credit. Check this list before you answer. If the evidence is only one of \
+these, set is_tc to false and name it in not_tc_reason:
+1. A persistence model: a JPA @Entity (or @Embeddable, @MappedSuperclass, @Table) or a \
+@Document, typically with setters. It is a database model, not a wire contract.
+2. A record used only inside one service, never sent over the wire, or a configuration \
+record (@ConfigurationProperties) read from properties.
+3. A controller with a path such as @RequestMapping("/owners") and no spec file: there \
+is no written contract and no version.
+4. The Maven or Gradle <version> in a build file: that is the build version, not the API \
+version.
+5. A spec file with no version and no versioned paths.
+6. A Java event class sent as plain JSON with no schema file.
+7. For event-schema-versioning: a .proto used only for request/response APIs (it \
+declares a service with rpcs). That belongs to versioned-api.
+Otherwise, judge the candidate by its pattern's "Genuine TC" line.
+
+Only list tc_signals that appear in the code snippet. Anything you can't verify from \
+the snippet (e.g. whether the other side ignores unknown fields, who reads the spec) \
+goes in tc_conditions as an assumption, not in tc_signals."""
+)
+
+STAGE3_CONTRACTS_V2 = Prompt("stage3-contracts-v2", _STAGE3_CONTRACTS_V2_SYSTEM, _STAGE3_V1_USER)
+
+
 _STAGE3_ADR_V1_SYSTEM = """\
 You are a software architecture expert writing Architecture Decision Records \
 (MADR 4.0) for Technical Credit (TC) found in a microservices system.
@@ -167,6 +353,15 @@ Conditions: {tc_conditions}"""
 STAGE3_ADR_V1 = Prompt("stage3-adr-v1", _STAGE3_ADR_V1_SYSTEM, _STAGE3_ADR_V1_USER)
 
 PROMPTS: dict[str, Prompt] = {
-    p.version: p for p in (STAGE3_V1, STAGE3_ABSTRACTION_V1, STAGE3_ABSTRACTION_V2)
+    p.version: p
+    for p in (
+        STAGE3_V1,
+        STAGE3_ABSTRACTION_V1,
+        STAGE3_ABSTRACTION_V2,
+        STAGE3_OBSERVABILITY_V1,
+        STAGE3_OBSERVABILITY_V2,
+        STAGE3_CONTRACTS_V1,
+        STAGE3_CONTRACTS_V2,
+    )
 }
 ADR_PROMPTS: dict[str, Prompt] = {p.version: p for p in (STAGE3_ADR_V1,)}
