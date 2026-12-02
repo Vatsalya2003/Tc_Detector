@@ -4,7 +4,8 @@ Pattern `versioned-api`, category `api-stability`, matching unit `file`. One can
 API spec file that carries a version, with `line_start`/`line_end` None. See
 ground_truth/GUIDELINES.md, `versioned-api`.
 
-Spec files looked at (never test code or build output; see common.py):
+Spec files looked at (the scanner's `specs` and `schemas` groups: never test code or
+build output):
   OpenAPI/Swagger  a .yaml, .yml or .json file whose top level has an `openapi` or `swagger`
                    key, or whose name contains "openapi" or "swagger" (openapi.yaml,
                    swagger.json, orders-openapi.yml)
@@ -49,17 +50,16 @@ import yaml
 from tc_detector.contracts.candidate import Candidate, Category, Unit
 from tc_detector.rules.contracts.common import (
     Service,
-    find_services,
-    head_commit,
+    load_services,
     service_files,
     trim_snippet,
 )
+from tc_detector.scanner import Inventory
 
 PATTERN = "versioned-api"
 CATEGORY = Category.API_STABILITY
 RULE_ID = "api-stability-versioned-api-01"
 
-SPEC_SUFFIXES = (".yaml", ".yml", ".json")
 SPEC_NAME_WORDS = ("openapi", "swagger")
 SOURCE_LINES = 30  # head of the file shown in the snippet
 SOURCE_LINE_CHARS = 200  # a minified JSON spec is one huge line
@@ -265,30 +265,28 @@ def detect(
     repo: Path | str,
     repo_name: str | None = None,
     commit: str | None = None,
+    inventory: Inventory | None = None,
 ) -> list[Candidate]:
     """Run the rule over a checkout and return validated file-unit candidates.
 
     `repo_name` defaults to the checkout's folder name. scripts/clone_targets.py clones
     each target into targets/<name>, so that folder name is the target's `name` in
     targets.yaml (e.g. `spring-petclinic-microservices`). Pass it explicitly otherwise.
-    `commit` defaults to the checkout's HEAD.
+    `commit` defaults to the checkout's HEAD. Pass `inventory` to reuse a scan; otherwise
+    the repo is scanned here.
     """
-    repo = Path(repo).resolve()
-    repo_name = repo_name or repo.name
-    commit = commit or head_commit(repo)
-    services = find_services(repo)
-    roots = [s.root for s in services]
+    repo, inv, services = load_services(repo, repo_name, commit, inventory)
+    repo_name, commit = inv.repo, inv.commit
     found: list[tuple[Service, SpecFile]] = []
     protos: list[tuple[Service, Proto]] = []
     for service in services:
-        for suffix in SPEC_SUFFIXES:
-            for path in service_files(service, roots, suffix):
-                spec = openapi_spec(path, service.root)
-                if spec:
-                    found.append((service, spec))
+        for path in service_files(service, "specs"):
+            spec = openapi_spec(path, service.root)
+            if spec:
+                found.append((service, spec))
         protos += [
             (service, _parse_proto(p, service.root, repo))
-            for p in service_files(service, roots, ".proto")
+            for p in service_files(service, "schemas", (".proto",))
         ]
     # Imports are matched across the whole repo: a shared proto module often holds them.
     all_protos = [p for _, p in protos]

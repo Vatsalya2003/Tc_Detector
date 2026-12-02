@@ -1,0 +1,21 @@
+## petclinic (8 candidates x 5 runs)
+  api-gateway                                          is_tc [True, True, True, True, True]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  customers-service                                    is_tc [True, True, True, True, True]  confidence [3, 4, 4, 4, 4]  categories ['observability']
+  genai-service                                        is_tc [True, True, True, True, True]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  vets-service                                         is_tc [True, True, True, True, True]  confidence [3, 4, 4, 4, 4]  categories ['observability']
+  visits-service                                       is_tc [True, True, True, True, True]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  customers-service:OwnerResource.java:41-41           is_tc [True, True, True, True, True]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  customers-service:PetResource.java:37-37             is_tc [True, True, True, True, True]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  visits-service:VisitResource.java:45-45              is_tc [True, True, True, True, True]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  distributed-tracing: 25/25 same verdict
+  custom-metrics: 15/15 same verdict
+## negatives (6 candidates x 5 runs)
+  customers-service                                    is_tc [False, False, False, False, False]  confidence [4, 4, 5, 5, 4]  categories ['observability']
+  tracing-server                                       is_tc [False, False, False, False, False]  confidence [4, 5, 4, 5, 5]  categories ['observability']
+  api-gateway                                          is_tc [False, False, False, False, False]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  customers-service:MetricConfig.java:13-16            is_tc [False, False, False, False, False]  confidence [5, 5, 5, 5, 5]  categories ['observability']
+  customers-service:MetricConfig.java:18-21            is_tc [False, False, False, False, False]  confidence [4, 4, 4, 4, 4]  categories ['observability']
+  customers-service:logback-spring.xml:file            is_tc [False, False, False, False, False]  confidence [5, 5, 5, 5, 5]  categories ['observability']
+  distributed-tracing: 15/15 same verdict
+  custom-metrics: 10/10 same verdict
+  structured-logging: 5/5 same verdict
