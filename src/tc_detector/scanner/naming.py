@@ -2,9 +2,8 @@
 
 The name is `spring.application.name` from the service's config, or else the folder
 name minus the prefix all service folders share (`spring-petclinic-config-server`
-becomes `config-server`). This is the same method as the stand-in in
-rules/contracts/common.py (the gateway rule now calls the scanner itself), so the
-scanner names services the way the labels in ground_truth/ already do.
+becomes `config-server`). Every rule area now gets its service names from the scanner,
+and this is the method the labels in ground_truth/ already use.
 """
 
 from __future__ import annotations

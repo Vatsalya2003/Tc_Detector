@@ -4,7 +4,7 @@ Pattern `event-schema-versioning`, category `modularity`, matching unit `file`. 
 candidate per event schema file, with `line_start`/`line_end` None. See
 ground_truth/GUIDELINES.md, `event-schema-versioning`.
 
-Schema files looked at (never test code or build output; see common.py):
+Schema files looked at (the scanner's `schemas` group: never test code or build output):
   Avro      a .avsc file that is valid JSON and holds a schema (an object with a `type`,
             or a list of them)
   Protobuf  a .proto file
@@ -57,19 +57,17 @@ from pathlib import Path
 from tc_detector.contracts.candidate import Candidate, Category, Unit
 from tc_detector.rules.contracts.common import (
     Service,
-    find_services,
-    head_commit,
+    load_services,
     service_files,
     trim_snippet,
 )
+from tc_detector.scanner import Inventory
 
 PATTERN = "event-schema-versioning"
 CATEGORY = Category.MODULARITY
 RULE_ID = "modularity-event-schema-versioning-01"
 
 AVRO_NAMED_TYPES = {"record", "error", "enum", "fixed"}
-CONFIG_SUFFIXES = (".yml", ".yaml", ".properties")
-CONFIG_PREFIXES = ("application", "bootstrap")
 SOURCE_LINES = 30  # head of the file shown in the snippet
 SOURCE_LINE_CHARS = 200  # a minified .avsc is one huge line
 SHOWN = 3  # list items shown before "+N more"
@@ -317,22 +315,19 @@ def proto_schema(proto: Proto, all_protos: list[Proto]) -> SchemaFile:
 # ------------------------------------------------------------------- registry
 
 
-def registry_hits(service: Service, roots: list[Path]) -> list[RegistryHit]:
+def registry_hits(service: Service) -> list[RegistryHit]:
     """Schema-registry settings in this service's application*/bootstrap* config files."""
     hits = []
-    for suffix in CONFIG_SUFFIXES:
-        for path in service_files(service, roots, suffix):
-            if not path.name.startswith(CONFIG_PREFIXES):
+    for path in service_files(service, "config"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.split("\n"), start=1):
+            code = line.strip()
+            if not code or code.startswith(("#", "!")):
                 continue
-            text = path.read_text(encoding="utf-8", errors="replace")
-            for number, line in enumerate(text.split("\n"), start=1):
-                code = line.strip()
-                if not code or code.startswith(("#", "!")):
-                    continue
-                code = code.split(" #", 1)[0].strip()  # YAML end-of-line comment
-                if _REGISTRY.search(code):
-                    rel = path.relative_to(service.root).as_posix()
-                    hits.append(RegistryHit(service, rel, number, code[:SOURCE_LINE_CHARS]))
+            code = code.split(" #", 1)[0].strip()  # YAML end-of-line comment
+            if _REGISTRY.search(code):
+                rel = path.relative_to(service.root).as_posix()
+                hits.append(RegistryHit(service, rel, number, code[:SOURCE_LINE_CHARS]))
     return hits
 
 
@@ -367,32 +362,31 @@ def detect(
     repo: Path | str,
     repo_name: str | None = None,
     commit: str | None = None,
+    inventory: Inventory | None = None,
 ) -> list[Candidate]:
     """Run the rule over a checkout and return validated file-unit candidates.
 
     `repo_name` defaults to the checkout's folder name. scripts/clone_targets.py clones
     each target into targets/<name>, so that folder name is the target's `name` in
     targets.yaml (e.g. `spring-petclinic-microservices`). Pass it explicitly otherwise.
-    `commit` defaults to the checkout's HEAD.
+    `commit` defaults to the checkout's HEAD. Pass `inventory` to reuse a scan; otherwise
+    the repo is scanned here.
     """
-    repo = Path(repo).resolve()
-    repo_name = repo_name or repo.name
-    commit = commit or head_commit(repo)
-    services = find_services(repo)
-    roots = [s.root for s in services]
+    repo, inv, services = load_services(repo, repo_name, commit, inventory)
+    repo_name, commit = inv.repo, inv.commit
     found: list[tuple[Service, SchemaFile]] = []
     protos: list[tuple[Service, Proto]] = []
     hits: list[RegistryHit] = []
     for service in services:
-        for path in service_files(service, roots, ".avsc"):
+        for path in service_files(service, "schemas", (".avsc",)):
             schema = avro_schema(path, service.root)
             if schema:
                 found.append((service, schema))
         protos += [
             (service, _parse_proto(p, service.root, repo))
-            for p in service_files(service, roots, ".proto")
+            for p in service_files(service, "schemas", (".proto",))
         ]
-        hits += registry_hits(service, roots)
+        hits += registry_hits(service)
     # Imports are matched across the whole repo: a shared proto module often holds them.
     all_protos = [p for _, p in protos]
     found += [(service, proto_schema(proto, all_protos)) for service, proto in protos]
