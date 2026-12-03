@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -25,7 +24,6 @@ from tc_detector.llm.find import (
     estimate_tokens,
     file_block,
     find_in_file,
-    find_target,
     finding_row,
     jobs,
     pattern_block,
@@ -35,6 +33,7 @@ from tc_detector.llm.find import (
 )
 from tc_detector.llm.pricing import cost_usd
 from tc_detector.llm.wrapper import DEFAULT_MODEL, SMALL_MODEL, Attributor, Settings
+from tc_detector.targets import resolve_target
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -119,35 +118,6 @@ def _dry_run(args: argparse.Namespace, todo: list[FileJob], texts: list[str], pa
     return 0
 
 
-def resolve_target(args: argparse.Namespace) -> tuple[str, str | None]:
-    """(repo name, commit) for the scanned folder. Raises ValueError with what to fix."""
-    target = find_target(args.repo, args.targets)
-    if target is None:
-        if not args.repo_name:
-            raise ValueError(
-                f"{args.repo} is not a scanned folder in {args.targets}; pass --repo-name "
-                "(and --commit) so candidates match the labels"
-            )
-        return args.repo_name, args.commit
-    if args.repo_name and args.repo_name != target.name:
-        raise ValueError(f"--repo-name {args.repo_name} but {args.targets} says {target.name}")
-    if target.role == "test" and not args.held_out:
-        raise ValueError(
-            f"{target.name} is the held-out test set (scored once, never tuned on); "
-            "pass --held-out only for the agreed held-out run"
-        )
-    commit = args.commit or target.commit
-    head = subprocess.run(
-        ["git", "-C", str(args.repo), "rev-parse", "HEAD"], capture_output=True, text=True
-    ).stdout.strip()
-    if head and head != commit:
-        raise ValueError(
-            f"{args.repo} is checked out at {head[:12]}, but the run is for {commit[:12]}; "
-            "run scripts/clone_targets.py so line numbers match the labels"
-        )
-    return target.name, commit
-
-
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
@@ -157,7 +127,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        repo_name, commit = resolve_target(args)
+        repo_name, commit = resolve_target(
+            args.repo,
+            args.repo_name,
+            args.commit,
+            targets_file=args.targets,
+            held_out=args.held_out,
+        )
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
