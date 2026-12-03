@@ -14,12 +14,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from tc_detector.rules.resilience import circuit_breaker, health_checks
+from tc_detector.rules.resilience import circuit_breaker, health_checks, saga
 from tc_detector.targets import TARGETS_FILE, resolve_target
 
 RULES = {
     circuit_breaker.PATTERN: circuit_breaker.detect,
     health_checks.PATTERN: health_checks.detect,
+    saga.PATTERN: saga.detect,
 }
 
 

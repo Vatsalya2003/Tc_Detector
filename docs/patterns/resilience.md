@@ -42,7 +42,7 @@ repo name and commit come from targets.yaml.
 |---|---|---|---|
 | `circuit-breaker-retry` | `rules/resilience/circuit_breaker.py` | `line_range` | 4/4 found, 0 false positives |
 | `health-checks` | `rules/resilience/health_checks.py` | `service` | 5/5 found, 0 false positives |
-| `saga` | not yet | `service` | no instances in PetClinic or the test set |
+| `saga` | `rules/resilience/saga.py` | `service` | no instances, and 0 candidates; fixture 3/3, 0 false positives |
 
 `health-checks` (`automation-health-checks-01`): one candidate per service with
 `spring-boot-starter-actuator` in its own build file, a custom actuator health indicator
@@ -50,5 +50,15 @@ repo name and commit come from targets.yaml.
 snippet lists every signal as `strong:`, plus `management.*` health settings as
 `supporting:`, which never count alone. Not detected: health checks outside every service
 (e.g. a root `docker-compose.yml`), and actuator inherited only from a parent pom.
+
+`saga` (`modularity-saga-{library,orchestration,choreography}-01`): one candidate per
+service that coordinates or starts a saga. Library: Axon, Eventuate Tram or Temporal
+sagas. Orchestration: a `try` with at least two steps, one of them another service, whose
+`catch` undoes a step. Choreography: a compensating listener for a failure event in a
+service that also publishes events outside its listeners (it starts flows); services that
+only react get none. Not detected: reactive `onErrorResume` compensation, functional
+Stream consumers, LRA/Camel/Seata. Neither PetClinic nor the course repo has a saga, so it
+is checked on the synthetic fixture `tests/fixtures/saga_repo` (owner-written labels:
+report separately, not as accuracy).
 
 The dev scores are optimistic: the rules and the labels follow the same guideline.
