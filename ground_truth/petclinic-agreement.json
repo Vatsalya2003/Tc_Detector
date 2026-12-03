@@ -78,7 +78,7 @@
       "unit": "line_range",
       "pattern": "custom-metrics",
       "second_labeller": "C",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
@@ -91,7 +91,7 @@
       "unit": "service",
       "pattern": "distributed-tracing",
       "second_labeller": "C",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
