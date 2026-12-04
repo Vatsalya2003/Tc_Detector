@@ -8,6 +8,43 @@ Newest entries first.
 
 ---
 
+## 2026-12-01: cs6510-checkout-microservices @ 241caa7
+
+- **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
+  (path `week6-events`), the held-out test set.
+- **Who:** labeller A (Vatsalya), Job B: primary labeller for Person B's patterns, labelling from GUIDELINES.md only.
+  Done before looking at any rule or Claude output.
+- **Scope:** all 8 services found by the scanner in `week6-events` (listed in the 2026-11-27 entry below).
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `immutable-data-contracts` | 11 | One label per record file in `contracts` that is sent between services over the broker: the 5 events and commands (`CatalogItemPublished`, `TransactionStarted`, `ItemScanned`, `CheckoutRequested`, `CheckoutCompleted`) and the 6 query and reply records (`LowStockQuery`/`LowStockReport`, `PopularItemsQuery`/`PopularItemsReport`, `TransactionStatusQuery`/`TransactionStatus`). Four have a `List` field, so they are only shallowly immutable; each label's `notes` says so. The gateway's 5 `dto/` files are left out until Abhi rules on them (see Pending). |
+| `versioned-api` | 0 | No labels. The only OpenAPI spec, `spec/self-checkout-openapi.yaml`, is at the repo root, outside `week6-events`, so it can't be labelled. There are no `.proto` files (week 6 has no gRPC). |
+| `event-schema-versioning` | 0 | No labels. Events are plain JSON (`EventJson`: "JSON rather than protobuf"). There's no `.avsc`, `.proto` or AsyncAPI file, no schema registry, and no version in any event name, package or topic. |
+
+- **Near-misses skipped** (no `is_tc: false` labels, per "Patterns the repo doesn't have"):
+  - `versioned-api`: the 4 gateway controllers (unversioned paths, no spec file in `week6-events`).
+  - `immutable-data-contracts`: `TopicSpec` (topic setup, not a message), the 5 `@ConfigurationProperties` records,
+    the 11 records that stay inside one service (analytics pipeline and views, catalog `ItemView`,
+    gateway `ItemSnapshot` and `BasketBook.ScanView`), and the 2 JPA entities.
+  - `event-schema-versioning`: the 5 event and command records in `contracts`, sent as plain JSON,
+    and `EventJson`, which ignores unknown fields but is not a schema.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at, and there are no course-repo files
+  in `results/` or on any branch. Only the scanner was run, with output kept out of the repo.
+- **Consequence:** `versioned-api` and `event-schema-versioning` have no positive instances in the test set,
+  so their recall can't be measured. The `week6-events` scope hides the repo's only API spec.
+  With `saga` also at 0 (2026-11-30 entry), the `modularity` category has no positives at all.
+- **Pending:**
+  - **Gateway DTO ruling (Abhi):** the 5 gateway `dto/` files (`AnalyticsDtos`, `ApiError`, `CatalogDtos`,
+    `InventoryDtos`, `TransactionDtos`) are HTTP bodies for the external load client only, not sent to another service.
+    If they count, 5 `immutable-data-contracts` labels get added.
+  - **Job B (D as second labeller):** once these labels are frozen, draw the 20% sample with seed 2026.
+    D answers it without opening the label file first (GUIDELINES.md, "Agreement sample").
+- **Label file:** `ground_truth/cs6510-checkout-microservices.json` now exists, holding B's patterns only.
+  C's primary labels for D's patterns are still outstanding, so the test set isn't finished.
+
+---
+
 ## 2026-11-30: cs6510-checkout-microservices @ 241caa7
 
 - **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
