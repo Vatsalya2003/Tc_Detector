@@ -18,8 +18,10 @@ What makes a service a candidate (strongest first; one candidate per service):
 - Choreography (`modularity-saga-choreography-01`): the service has a message listener
   (`@KafkaListener`, `@RabbitListener`, `@JmsListener`, `@StreamListener`, `@SqsListener`)
   for a failure event that calls an undo-named method, and it also publishes events from
-  an entry point outside the listeners, so it starts flows. A helper that only listeners
-  call (`private void emit(...)`) is not an entry point. A service that only reacts to
+  an entry point outside the listeners, so it starts flows. Entry points are worked out
+  across all of the service's files (calls matched by method name): a helper that only
+  listeners call, whether a `private void emit(...)` or a separate publisher class, is
+  not one; a web mapping or `@Scheduled` method always is. A service that only reacts to
   events and compensates gets no candidate (GUIDELINES.md, edge cases).
 
 "Another service" means a receiver whose type is a `@FeignClient` interface of the same
@@ -30,8 +32,9 @@ Deliberately not detected:
 
 - A local `@Transactional`, or a `catch` that rolls back a transaction, session or
   connection: not a saga (GUIDELINES.md). Likewise a `catch` that releases a lock,
-  semaphore, permit or latch, or cancels a future: housekeeping, not compensation. An
-  undo only counts on a receiver that was a step, not one nested in an argument.
+  semaphore, permit or latch, or cancels a future: housekeeping, not compensation (judged
+  by the declared type, else the name's last word). An undo only counts on a receiver
+  that was a step, not one nested in an argument.
 - Calls to several services with no undo step (e.g. PetClinic's api-gateway).
 - Reactive orchestration (`onErrorResume(...)` undoing steps), functional Spring Cloud
   Stream consumers, and libraries the guideline doesn't list (MicroProfile LRA, Camel saga,
@@ -83,14 +86,19 @@ _UNDO = re.compile(
 _UNDO_ANY_RECEIVER = re.compile(r"^(?:compensat|undo)", re.IGNORECASE)
 _REMOTE_TYPE = re.compile(r"(?:Client|Gateway|Proxy|Api)$")
 _HTTP_TYPES = {"RestTemplate", "WebClient", "RestClient"}
-# Rolling back a local transaction is not compensation.
 # Undo-named calls on these are housekeeping, not compensation: rolling back a local
-# transaction, releasing a lock or permit, cancelling a future.
-_NOT_COMPENSATION = re.compile(
-    r"transaction|^tx|session|connection|entitymanager|"
-    r"lock|semaphore|permit|latch|mutex|barrier|future",
-    re.IGNORECASE,
+# transaction, releasing a lock or permit, cancelling a future. Judged by the receiver's
+# declared type when the file declares it, else by the last word of its name, so a
+# `ParkingPermitClient` or a `blockService` is still a step that can be undone.
+_HOUSEKEEPING_TYPE = re.compile(
+    r"(?:Transaction|TransactionStatus|TransactionManager|Session|Connection|EntityManager|"
+    r"Lock|Semaphore|Latch|Barrier|Phaser|Mutex|Future|FutureTask)$"
 )
+_HOUSEKEEPING_WORDS = {
+    "transaction", "tx", "txmanager", "transactionmanager", "session", "connection",
+    "entitymanager", "lock", "semaphore", "permit", "latch", "barrier", "mutex", "future",
+}  # fmt: skip
+_CAMEL_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+")
 _NOT_A_STEP = re.compile(r"^(?:log|logger|LOG|LOGGER|System\.out|System\.err)$")
 _LISTENERS = {"KafkaListener", "RabbitListener", "JmsListener", "StreamListener", "SqsListener"}
 _FAILURE = re.compile(r"fail|reject|cancel|declin|compensat|timeout|error|revert", re.IGNORECASE)
@@ -99,6 +107,11 @@ _PUBLISHER = re.compile(
     re.IGNORECASE,
 )
 _PUBLISH_CALLS = {"send", "sendDefault", "convertAndSend", "publish"}
+# Called by the framework, so an entry point even if a listener calls a same-named method.
+_ALWAYS_ENTRY = {
+    "GetMapping", "PostMapping", "PutMapping", "DeleteMapping", "PatchMapping",
+    "RequestMapping", "Scheduled",
+}  # fmt: skip
 
 
 # ---------------------------------------------------------------- tree helpers
@@ -192,11 +205,26 @@ def _enclosing_method(node: Node) -> Node | None:
 
 
 @dataclass
+class Method:
+    """One method, for the service-wide entry-point check."""
+
+    where: str
+    name: str
+    line: int
+    listener: bool
+    private: bool
+    framework: bool  # a web mapping or @Scheduled: always an entry point
+    calls: list[tuple[str, str]]
+    publish: str | None  # its first publish call (`kafka.send`), if any
+
+
+@dataclass
 class Signals:
     library: list[str] = field(default_factory=list)
     orchestration: list[str] = field(default_factory=list)
     compensating_handlers: list[str] = field(default_factory=list)
-    publishes: list[str] = field(default_factory=list)  # from outside any listener
+    publishes: list[str] = field(default_factory=list)  # from an entry point
+    methods: list[Method] = field(default_factory=list)  # every file's, for _entry_points
 
 
 def _is_remote(receiver: str, types: dict[str, str], feign: set[str]) -> bool:
@@ -210,7 +238,16 @@ def _is_remote(receiver: str, types: dict[str, str], feign: set[str]) -> bool:
 def _not_compensation(receiver: str, types: dict[str, str]) -> bool:
     name = receiver.removeprefix("this.")
     t = types.get(name, "")
-    return bool(_NOT_COMPENSATION.search(name) or _NOT_COMPENSATION.search(t))
+    if t and t != "var":
+        return bool(_HOUSEKEEPING_TYPE.search(t))
+    # Undeclared (or `var`): the last identifier's last word(s), e.g. `readLock`,
+    # `permits`, `entityManager.getTransaction()`.
+    idents = re.findall(r"[A-Za-z_]\w*", name)
+    words = [w.lower() for w in _CAMEL_WORDS.findall(idents[-1])] if idents else []
+    if not words:
+        return False
+    last, last_two = words[-1], "".join(words[-2:])
+    return bool({last, last.removesuffix("s"), last_two} & _HOUSEKEEPING_WORDS)
 
 
 def library_signals(code: str, imports: list[str], where: str) -> list[str]:
@@ -267,62 +304,84 @@ def _is_private(method: Node) -> bool:
     )
 
 
-def _entry_points(methods: list[Node]) -> set[str]:
-    """Methods that start work from outside the listeners: not a listener, and either
-    callable from outside with no caller in this file, or called by such a method.
+def _entry_points(methods: list[Method]) -> set[int]:
+    """Indexes of the methods that start work from outside the listeners, service-wide:
+    not a listener, and either called by the framework (a web mapping, `@Scheduled`),
+    callable from outside with no caller in the service, or called by such a method.
 
-    A helper only listeners call (e.g. `private void emit(...)`) is not an entry point,
-    so a participant that publishes through it doesn't look like a saga starter.
+    Calls are matched by method name: an unqualified call to the same file's methods, a
+    call on any receiver to every method of that name in the service (so an interface and
+    its implementation both count as called). A helper only listeners call, whether a
+    `private void emit(...)` beside them or the public methods of a separate publisher
+    class, is not an entry point, so a participant that publishes through it doesn't look
+    like a saga starter.
     """
-    listener = {
-        _text(m.child_by_field_name("name")) for m in methods if set(_annotations(m)) & _LISTENERS
-    }
-    private = {_text(m.child_by_field_name("name")) for m in methods if _is_private(m)}
-    callers: dict[str, set[str]] = {}
-    for m in methods:
-        caller = _text(m.child_by_field_name("name"))
-        for r, called in _calls(m.child_by_field_name("body")):
-            if r == "this" and called != caller:
-                callers.setdefault(called, set()).add(caller)
+    by_name: dict[str, list[int]] = {}
+    for i, m in enumerate(methods):
+        by_name.setdefault(m.name, []).append(i)
+    callers: dict[int, set[int]] = {}
+    for i, m in enumerate(methods):
+        for r, called in m.calls:
+            for j in by_name.get(called, ()):
+                if j != i and (r != "this" or methods[j].where == m.where):
+                    callers.setdefault(j, set()).add(i)
 
-    def entry(name: str, seen: frozenset[str]) -> bool:
-        if name in listener:
+    def entry(i: int, seen: frozenset[int]) -> bool:
+        m = methods[i]
+        if m.listener:
             return False
-        cs = callers.get(name)
-        if not cs:  # nobody here calls it: an entry point unless it's private
-            return name not in private
-        return any(entry(c, seen | {name}) for c in cs - seen)
+        if m.framework:
+            return True
+        cs = callers.get(i)
+        if not cs:  # nobody in the service calls it: an entry point unless it's private
+            return not m.private
+        return any(entry(c, seen | {i}) for c in cs - seen)
 
-    names = {_text(m.child_by_field_name("name")) for m in methods}
-    return {n for n in names if entry(n, frozenset())}
+    return {i for i in range(len(methods)) if entry(i, frozenset())}
 
 
 def choreography_signals(root: Node, types: dict[str, str], where: str, sig: Signals) -> None:
-    methods = [n for n in _walk(root) if n.type == "method_declaration"]
-    entries = _entry_points(methods)
-    for n in methods:
-        listens = set(_annotations(n)) & _LISTENERS
+    """Compensating listeners go straight into `sig`; every method goes into `sig.methods`,
+    whose publishes count once `collect` knows the service's entry points."""
+    for n in _walk(root):
+        if n.type != "method_declaration":
+            continue
+        annotations = set(_annotations(n))
+        listens = annotations & _LISTENERS
         name = _text(n.child_by_field_name("name"))
         body = n.child_by_field_name("body")
+        calls = _calls(body)
         if listens:
             subject = _text(n.child_by_field_name("parameters")) + name
             for a in n.children:
                 if a.type == "modifiers":
                     subject += _text(a)  # the topic / queue names
-            undo = [f"{r}.{m}" for r, m in _calls(body) if _UNDO.match(m) and r != "this"]
+            undo = [f"{r}.{m}" for r, m in calls if _UNDO.match(m) and r != "this"]
             if _FAILURE.search(subject) and undo:
                 sig.compensating_handlers.append(
                     f"{where}:{_line(n)}: @{sorted(listens)[0]} {name}() undoes "
                     f"{', '.join(dict.fromkeys(undo))}"
                 )
-            continue
-        if name not in entries:
-            continue
-        for r, m in _calls(body):
-            t = types.get(r.removeprefix("this."), r)
-            if m in _PUBLISH_CALLS and _PUBLISHER.search(t):
-                sig.publishes.append(f"{where}:{_line(n)}: {name}() publishes via {r}.{m}")
-                break
+        publish = next(
+            (
+                f"{r}.{m}"
+                for r, m in calls
+                if m in _PUBLISH_CALLS and _PUBLISHER.search(types.get(r.removeprefix("this."), r))
+            ),
+            None,
+        )
+        sig.methods.append(
+            Method(
+                where=where,
+                name=name,
+                line=_line(n),
+                listener=bool(listens),
+                private=_is_private(n),
+                framework=bool(annotations & _ALWAYS_ENTRY),
+                calls=calls,
+                publish=publish,
+            )
+        )
 
 
 def scan_java(source: bytes, where: str, feign: set[str], sig: Signals) -> None:
@@ -366,6 +425,10 @@ def collect(repo: Path, service: Service) -> Signals:
     sig = Signals()
     for rel, source in sources.items():
         scan_java(source, rel, feign, sig)
+    for i in sorted(_entry_points(sig.methods)):
+        m = sig.methods[i]
+        if m.publish:
+            sig.publishes.append(f"{m.where}:{m.line}: {m.name}() publishes via {m.publish}")
     return sig
 
 

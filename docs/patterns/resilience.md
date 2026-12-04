@@ -55,8 +55,9 @@ snippet lists every signal as `strong:`, plus `management.*` health settings as
 service that coordinates or starts a saga. Library: Axon, Eventuate Tram or Temporal
 sagas. Orchestration: a `try` with at least two steps, one of them another service, whose
 `catch` undoes a step. Choreography: a compensating listener for a failure event in a
-service that also publishes events outside its listeners (it starts flows); services that
-only react get none. Not detected: reactive `onErrorResume` compensation, functional
+service that also publishes events from an entry point (it starts flows); services that
+only react get none, even when they publish through a helper or a separate publisher class
+that only their listeners call (callers are traced across the service's files). Not detected: reactive `onErrorResume` compensation, functional
 Stream consumers, LRA/Camel/Seata. Neither PetClinic nor the course repo has a saga, so it
 is checked on the synthetic fixture `tests/fixtures/saga_repo` (owner-written labels:
 report separately, not as accuracy).

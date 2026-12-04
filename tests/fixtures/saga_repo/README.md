@@ -23,6 +23,7 @@ it sits under `tests/fixtures/` instead of `ground_truth/`.
 | `travel-service` | saga | Axon `@Saga` |
 | `warehouse-service` | none | Compensates on `delivery-failed`, but only reacts to events: a choreography participant gets no label. It publishes through a `private emit()` that only its listeners call, which doesn't make it a starter |
 | `payments-service` | none | A local `@Transactional` whose `catch` rolls back a transaction: not a saga |
+| `rewards-service` | none | Reverses points on `payment-failed`, but only reacts to events. Its listeners publish through a separate `RewardEventPublisher` class whose public methods nothing else calls, which doesn't make it a starter either |
 | `pricing-service` | none | Two steps whose `catch` only releases a semaphore permit, and two steps whose `catch` only cancels a `Future` on timeout: housekeeping, not compensation |
 | `reports-service` | none | Calls two services read-only and only logs on failure (like PetClinic's api-gateway); a commented-out `@Saga` |
 

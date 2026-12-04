@@ -218,6 +218,112 @@ def test_cancelling_a_future_on_timeout_is_not_compensation(tmp_path):
     assert _one_service(tmp_path, java) == []
 
 
+# ----------------------------- second #53 review (Abhi): entry points across files
+
+_LISTENING = """
+import org.springframework.kafka.annotation.KafkaListener;
+class StockEvents {
+    StockRepository stock; StockEventPublisher publisher;
+    @KafkaListener(topics = "shipment-requested")
+    void onRequested(ShipmentRequested e) { stock.reserve(e.id()); publisher.stockReserved(e.id());
+    }
+    @KafkaListener(topics = "delivery-failed")
+    void onFailed(DeliveryFailed e) { stock.release(e.id()); publisher.stockReleased(e.id()); }
+}"""
+
+_PUBLISHER_CLASS = """
+class StockEventPublisher {
+    KafkaTemplate<String, Object> kafka;
+    public void stockReserved(String id) { kafka.send("stock-reserved", id); }
+    public void stockReleased(String id) { kafka.send("stock-released", id); }
+}"""
+
+
+def _service(tmp_path: Path, files: dict[str, str]) -> list[Candidate]:
+    java = {f"orders/src/main/java/demo/{name}.java": text for name, text in files.items()}
+    return detect(_repo(tmp_path, {"orders/pom.xml": "<project/>", **java}), "shop", "abc1234")
+
+
+def test_a_participant_publishing_through_a_separate_publisher_class_is_not_a_starter(tmp_path):
+    files = {"StockEvents": _LISTENING, "StockEventPublisher": _PUBLISHER_CLASS}
+    assert _service(tmp_path, files) == []
+
+
+def test_a_publisher_interface_and_its_implementation_are_both_only_called_by_listeners(
+    tmp_path,
+):
+    files = {
+        "StockEvents": _LISTENING,
+        "StockEventPublisher": """
+        interface StockEventPublisher {
+            void stockReserved(String id);
+            void stockReleased(String id);
+        }""",
+        "KafkaStockEventPublisher": """
+        class KafkaStockEventPublisher implements StockEventPublisher {
+            KafkaTemplate<String, Object> kafka;
+            public void stockReserved(String id) { kafka.send("stock-reserved", id); }
+            public void stockReleased(String id) { kafka.send("stock-released", id); }
+        }""",
+    }
+    assert _service(tmp_path, files) == []
+
+
+def test_a_controller_publishing_through_the_publisher_class_starts_flows(tmp_path):
+    files = {
+        "StockEvents": _LISTENING,
+        "StockEventPublisher": _PUBLISHER_CLASS,
+        "StockController": """
+        class StockController {
+            StockRepository stock; StockEventPublisher publisher;
+            public void restock(String id) { stock.add(id); publisher.stockReserved(id); }
+        }""",
+    }
+    cands = _service(tmp_path, files)
+    assert [c.rule_id for c in cands] == [RULE_CHOREOGRAPHY]
+    assert "StockEventPublisher.java:4: stockReserved() publishes via kafka.send" in (
+        cands[0].snippet
+    )
+
+
+def test_a_web_mapping_is_an_entry_point_even_if_a_listener_calls_the_same_name(tmp_path):
+    """Calls are matched by name, so a listener's `stock.reserve(..)` looks like a call to
+    the controller's `reserve()`. The mapping annotation keeps it an entry point."""
+    files = {
+        "StockEvents": _LISTENING,
+        "StockController": """
+        class StockController {
+            KafkaTemplate<String, Object> kafka;
+            @PostMapping("/reserve")
+            public void reserve(String id) { kafka.send("stock-reserved", id); }
+        }""",
+    }
+    assert [c.rule_id for c in _service(tmp_path, files)] == [RULE_CHOREOGRAPHY]
+
+
+def test_housekeeping_is_judged_by_the_declared_type_not_name_fragments(tmp_path):
+    """`parkingPermitClient` contains "permit", but it's a remote step and its cancel is
+    an undo; an undeclared `readLock` is still judged by its name."""
+    permit_client = """
+    class A {
+        ParkingPermitClient parkingPermitClient; BillingClient billing;
+        void book(Booking b) {
+            try { parkingPermitClient.reserve(b.slot()); billing.charge(b.fee()); }
+            catch (RuntimeException e) { parkingPermitClient.cancel(b.slot()); }
+        }
+    }"""
+    read_lock = """
+    class A extends Locked {
+        PaymentsClient payments; OrderRepository orders;
+        void settle(Order o) {
+            try { readLock.lock(); payments.charge(o.id()); orders.save(o); }
+            catch (RuntimeException e) { readLock.release(); throw e; }
+        }
+    }"""
+    assert [c.rule_id for c in _one_service(tmp_path / "a", permit_client)] == [RULE_ORCHESTRATION]
+    assert _one_service(tmp_path / "b", read_lock) == []
+
+
 def test_main_names_the_repo_from_targets_yaml(tmp_path, monkeypatch, capsys):
     from tc_detector.rules.resilience.saga import main
 
