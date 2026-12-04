@@ -161,3 +161,76 @@ def test_a_compensating_listener_alone_is_a_participant_not_a_starter(tmp_path):
         void onPaymentFailed(PaymentFailed e) { stock.release(e.orderId()); }
     }"""
     assert _one_service(tmp_path, java) == []
+
+
+# ------------------------------------- false positives from the #53 review (Abhi)
+
+
+def test_a_participant_publishing_through_a_private_helper_is_not_a_starter(tmp_path):
+    java = """
+    import org.springframework.kafka.annotation.KafkaListener;
+    class A {
+        StockRepository stock; KafkaTemplate<String, Object> kafka;
+        @KafkaListener(topics = "order-placed")
+        void onPlaced(OrderPlaced e) { stock.reserve(e.id()); emit("reserved", e); }
+        @KafkaListener(topics = "delivery-failed")
+        void onFailed(DeliveryFailed e) { stock.release(e.id()); emit("released", e); }
+        private void emit(String topic, Object e) { kafka.send(topic, e); }
+    }"""
+    assert _one_service(tmp_path, java) == []
+
+
+def test_a_helper_called_from_an_entry_point_still_starts_flows(tmp_path):
+    java = """
+    import org.springframework.kafka.annotation.KafkaListener;
+    class A {
+        ShipmentRepository shipments; KafkaTemplate<String, Object> kafka;
+        public Shipment request(Shipment s) { shipments.save(s); emit("requested", s); return s; }
+        @KafkaListener(topics = "delivery-failed")
+        void onFailed(DeliveryFailed e) { shipments.cancel(e.id()); }
+        private void emit(String topic, Object e) { kafka.send(topic, e); }
+    }"""
+    assert [c.rule_id for c in _one_service(tmp_path, java)] == [RULE_CHOREOGRAPHY]
+
+
+def test_releasing_a_lock_in_a_catch_is_not_compensation(tmp_path):
+    java = """
+    class A {
+        PaymentsClient payments; OrderRepository orders; Semaphore permits;
+        void settle(Order o) {
+            permits.acquire();
+            try { payments.charge(o.id(), o.total()); orders.save(o); }
+            catch (RuntimeException e) { permits.release(); throw e; }
+        }
+    }"""
+    assert _one_service(tmp_path, java) == []
+
+
+def test_cancelling_a_future_on_timeout_is_not_compensation(tmp_path):
+    java = """
+    class A {
+        AuditRepository audit; PricingClient pricing;
+        double adjust(Order o, Future<Double> f) {
+            try { audit.record(o.id()); return pricing.adjust(f.get(2, SECONDS)); }
+            catch (TimeoutException e) { f.cancel(true); return 0; }
+        }
+    }"""
+    assert _one_service(tmp_path, java) == []
+
+
+def test_main_names_the_repo_from_targets_yaml(tmp_path, monkeypatch, capsys):
+    from tc_detector.rules.resilience.saga import main
+
+    folder = tmp_path / "targets" / "course" / "week6"
+    _repo(folder, {"travel/pom.xml": "<project/>"})
+    (folder / "travel/src/main/java/T.java").parent.mkdir(parents=True)
+    (folder / "travel/src/main/java/T.java").write_text(
+        "import org.axonframework.spring.stereotype.Saga;\n@Saga\nclass T { }\n", encoding="utf-8"
+    )
+    (tmp_path / "targets.yaml").write_text(
+        "targets:\n  - name: course\n    commit: abc1234\n    path: week6\n    role: dev\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    assert main([str(folder)]) == 0
+    assert '"repo": "course"' in capsys.readouterr().out

@@ -30,14 +30,13 @@ Services, names and files come from the scanner, like the other service-level ru
 
 from __future__ import annotations
 
-import argparse
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from tc_detector.contracts.candidate import Candidate, Category
 from tc_detector.contracts.enums import Unit
-from tc_detector.rules.resilience.common import trim_snippet
+from tc_detector.rules.resilience.common import rule_main, trim_snippet
 from tc_detector.scanner import scan
 from tc_detector.scanner.inventory import Inventory, Service
 from tc_detector.scanner.walk import walk_files
@@ -204,14 +203,7 @@ def detect(
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m tc_detector.rules.resilience.health_checks")
-    p.add_argument("repo_path", type=Path)
-    p.add_argument("--repo-name", help="targets.yaml name; defaults to the folder name")
-    p.add_argument("--commit", help="pinned SHA; defaults to the checkout's HEAD")
-    args = p.parse_args(argv)
-    for candidate in detect(args.repo_path, args.repo_name, args.commit):
-        print(candidate.to_json())
-    return 0
+    return rule_main("python -m tc_detector.rules.resilience.health_checks", detect, argv)
 
 
 if __name__ == "__main__":

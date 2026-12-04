@@ -18,8 +18,9 @@ What makes a service a candidate (strongest first; one candidate per service):
 - Choreography (`modularity-saga-choreography-01`): the service has a message listener
   (`@KafkaListener`, `@RabbitListener`, `@JmsListener`, `@StreamListener`, `@SqsListener`)
   for a failure event that calls an undo-named method, and it also publishes events from
-  outside any listener, so it starts flows. A service that only reacts to events and
-  compensates gets no candidate (GUIDELINES.md, edge cases).
+  an entry point outside the listeners, so it starts flows. A helper that only listeners
+  call (`private void emit(...)`) is not an entry point. A service that only reacts to
+  events and compensates gets no candidate (GUIDELINES.md, edge cases).
 
 "Another service" means a receiver whose type is a `@FeignClient` interface of the same
 service, or ends in Client/Gateway/Proxy/Api, or is RestTemplate/WebClient/RestClient; a
@@ -28,7 +29,9 @@ receiver whose type isn't declared in the file is judged by its name the same wa
 Deliberately not detected:
 
 - A local `@Transactional`, or a `catch` that rolls back a transaction, session or
-  connection: not a saga (GUIDELINES.md).
+  connection: not a saga (GUIDELINES.md). Likewise a `catch` that releases a lock,
+  semaphore, permit or latch, or cancels a future: housekeeping, not compensation. An
+  undo only counts on a receiver that was a step, not one nested in an argument.
 - Calls to several services with no undo step (e.g. PetClinic's api-gateway).
 - Reactive orchestration (`onErrorResume(...)` undoing steps), functional Spring Cloud
   Stream consumers, and libraries the guideline doesn't list (MicroProfile LRA, Camel saga,
@@ -38,7 +41,6 @@ Deliberately not detected:
 
 from __future__ import annotations
 
-import argparse
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -49,7 +51,7 @@ from tree_sitter import Language, Node, Parser
 
 from tc_detector.contracts.candidate import Candidate, Category
 from tc_detector.contracts.enums import Unit
-from tc_detector.rules.resilience.common import trim_snippet
+from tc_detector.rules.resilience.common import rule_main, trim_snippet
 from tc_detector.scanner import scan
 from tc_detector.scanner.inventory import Inventory, Service
 
@@ -82,7 +84,13 @@ _UNDO_ANY_RECEIVER = re.compile(r"^(?:compensat|undo)", re.IGNORECASE)
 _REMOTE_TYPE = re.compile(r"(?:Client|Gateway|Proxy|Api)$")
 _HTTP_TYPES = {"RestTemplate", "WebClient", "RestClient"}
 # Rolling back a local transaction is not compensation.
-_LOCAL_TX = re.compile(r"transaction|^tx|session|connection|entitymanager", re.IGNORECASE)
+# Undo-named calls on these are housekeeping, not compensation: rolling back a local
+# transaction, releasing a lock or permit, cancelling a future.
+_NOT_COMPENSATION = re.compile(
+    r"transaction|^tx|session|connection|entitymanager|"
+    r"lock|semaphore|permit|latch|mutex|barrier|future",
+    re.IGNORECASE,
+)
 _NOT_A_STEP = re.compile(r"^(?:log|logger|LOG|LOGGER|System\.out|System\.err)$")
 _LISTENERS = {"KafkaListener", "RabbitListener", "JmsListener", "StreamListener", "SqsListener"}
 _FAILURE = re.compile(r"fail|reject|cancel|declin|compensat|timeout|error|revert", re.IGNORECASE)
@@ -199,9 +207,10 @@ def _is_remote(receiver: str, types: dict[str, str], feign: set[str]) -> bool:
     return t in feign or t in _HTTP_TYPES or bool(_REMOTE_TYPE.search(t))
 
 
-def _is_local_tx(receiver: str, types: dict[str, str]) -> bool:
+def _not_compensation(receiver: str, types: dict[str, str]) -> bool:
     name = receiver.removeprefix("this.")
-    return bool(_LOCAL_TX.search(name) or _LOCAL_TX.search(types.get(name, "")))
+    t = types.get(name, "")
+    return bool(_NOT_COMPENSATION.search(name) or _NOT_COMPENSATION.search(t))
 
 
 def library_signals(code: str, imports: list[str], where: str) -> list[str]:
@@ -225,17 +234,18 @@ def orchestration_signals(
         if len(receivers) < 2 or not any(_is_remote(r, types, feign) for r in receivers):
             continue
         # A step may also come before the try (charge, then try the rest), so an undo
-        # counts on any receiver the method called.
+        # counts on any receiver that was a step of the method. Calls nested in arguments
+        # (`pricing.adjust(f.get(...))`) are not steps, so `f.cancel` can't qualify.
         method = _enclosing_method(n)
-        called = {r for r, _ in _calls(method.child_by_field_name("body"))} if method else set()
+        stepped = {r for r, _ in _steps(method.child_by_field_name("body"))} if method else set()
         undo = [
             f"{r}.{m}"
             for c in n.children
             if c.type == "catch_clause"
             for r, m in _calls(c.child_by_field_name("body"))
-            if not _is_local_tx(r, types)
+            if not _not_compensation(r, types)
             and (
-                (_UNDO.match(m) and (r in receivers or r in called))
+                (_UNDO.match(m) and (r in receivers or r in stepped))
                 or (_UNDO_ANY_RECEIVER.match(m) and not _NOT_A_STEP.match(r))
             )
         ]
@@ -250,10 +260,47 @@ def orchestration_signals(
     return found
 
 
+def _is_private(method: Node) -> bool:
+    return any(
+        c.type == "modifiers" and any(m.type == "private" for m in c.children)
+        for c in method.children
+    )
+
+
+def _entry_points(methods: list[Node]) -> set[str]:
+    """Methods that start work from outside the listeners: not a listener, and either
+    callable from outside with no caller in this file, or called by such a method.
+
+    A helper only listeners call (e.g. `private void emit(...)`) is not an entry point,
+    so a participant that publishes through it doesn't look like a saga starter.
+    """
+    listener = {
+        _text(m.child_by_field_name("name")) for m in methods if set(_annotations(m)) & _LISTENERS
+    }
+    private = {_text(m.child_by_field_name("name")) for m in methods if _is_private(m)}
+    callers: dict[str, set[str]] = {}
+    for m in methods:
+        caller = _text(m.child_by_field_name("name"))
+        for r, called in _calls(m.child_by_field_name("body")):
+            if r == "this" and called != caller:
+                callers.setdefault(called, set()).add(caller)
+
+    def entry(name: str, seen: frozenset[str]) -> bool:
+        if name in listener:
+            return False
+        cs = callers.get(name)
+        if not cs:  # nobody here calls it: an entry point unless it's private
+            return name not in private
+        return any(entry(c, seen | {name}) for c in cs - seen)
+
+    names = {_text(m.child_by_field_name("name")) for m in methods}
+    return {n for n in names if entry(n, frozenset())}
+
+
 def choreography_signals(root: Node, types: dict[str, str], where: str, sig: Signals) -> None:
-    for n in _walk(root):
-        if n.type != "method_declaration":
-            continue
+    methods = [n for n in _walk(root) if n.type == "method_declaration"]
+    entries = _entry_points(methods)
+    for n in methods:
         listens = set(_annotations(n)) & _LISTENERS
         name = _text(n.child_by_field_name("name"))
         body = n.child_by_field_name("body")
@@ -268,6 +315,8 @@ def choreography_signals(root: Node, types: dict[str, str], where: str, sig: Sig
                     f"{where}:{_line(n)}: @{sorted(listens)[0]} {name}() undoes "
                     f"{', '.join(dict.fromkeys(undo))}"
                 )
+            continue
+        if name not in entries:
             continue
         for r, m in _calls(body):
             t = types.get(r.removeprefix("this."), r)
@@ -373,14 +422,7 @@ def detect(
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m tc_detector.rules.resilience.saga")
-    p.add_argument("repo_path", type=Path)
-    p.add_argument("--repo-name", help="targets.yaml name; defaults to the folder name")
-    p.add_argument("--commit", help="pinned SHA; defaults to the checkout's HEAD")
-    args = p.parse_args(argv)
-    for candidate in detect(args.repo_path, args.repo_name, args.commit):
-        print(candidate.to_json())
-    return 0
+    return rule_main("python -m tc_detector.rules.resilience.saga", detect, argv)
 
 
 if __name__ == "__main__":
