@@ -329,6 +329,109 @@ goes in tc_conditions as an assumption, not in tc_signals."""
 STAGE3_CONTRACTS_V2 = Prompt("stage3-contracts-v2", _STAGE3_CONTRACTS_V2_SYSTEM, _STAGE3_V1_USER)
 
 
+# stage3-resilience-v1 (owner C, Neil): stage3-v1 plus framing for the resilience rules
+# (circuit-breaker-retry, health-checks, saga): each pattern's category, what "is_tc: true"
+# means, and how to read each rule's snippet. No pattern guidance: that is v2, so v1 is the
+# baseline it is compared with. Same user template and output schema as stage3-v1; only the
+# system prompt grows, as one cacheable prefix.
+#
+# Built only from ground_truth/GUIDELINES.md and the rules' own documented decisions, all
+# of which predate the held-out labels. Nothing from the held-out repo goes in.
+#
+# Freeze rule, set before running (development set and saga fixture only), the same as
+# stage3-contracts: the version that confirms more of the real candidates wins; on a tie,
+# the one that rejects more hand-made negatives; on a second tie, v1 (shorter, cheaper).
+_STAGE3_RESILIENCE_V1_SYSTEM = (
+    _STAGE3_V1_SYSTEM
+    + """
+
+The candidate comes from a rule for one of three resilience patterns. Use tc_category \
+automation for circuit-breaker-retry and health-checks, and modularity for saga. \
+"is_tc: true" means a candidate Technical Credit backed by the evidence shown, not proven \
+credit.
+
+How to read the code snippet:
+- circuit-breaker-retry: a line range, shown as the numbered lines themselves: a method or \
+class that uses a circuit breaker, retry or fallback; a Spring Cloud Gateway filter list; a \
+Resilience4j or Hystrix config block, bean or properties; or a service-mesh retry block.
+- health-checks: a whole service. The first line names the service. Each "strong:" line is \
+one signal, as file:line and that line's text (an actuator dependency, a custom health \
+indicator, a Kubernetes probe). "supporting:" lines are management.* health settings: \
+context only, never enough on their own.
+- saga: a whole service. The first line names the service. Each "strong:" line is evidence: \
+a saga library; an orchestration (a try whose steps call other services, and the step its \
+catch undoes); or a choreography (an event handler that undoes a step, and where the \
+service starts the flow by publishing an event)."""
+)
+
+STAGE3_RESILIENCE_V1 = Prompt("stage3-resilience-v1", _STAGE3_RESILIENCE_V1_SYSTEM, _STAGE3_V1_USER)
+
+
+# stage3-resilience-v2 (owner C): v1 plus each pattern's guidance from
+# ground_truth/GUIDELINES.md (what makes it genuine, the benefit and conditions to explain),
+# a "what is NOT credit" step from the guideline's negatives and edge cases and the rules'
+# documented exclusions, and stage3-abstraction-v2's rule that tc_signals must appear in
+# the snippet.
+_STAGE3_RESILIENCE_V2_SYSTEM = (
+    _STAGE3_RESILIENCE_V1_SYSTEM
+    + """
+
+Pattern "circuit-breaker-retry" (tc_category: automation)
+- Genuine TC: calls to another service stop or retry automatically when that service \
+fails: CircuitBreaker or Retry filters in gateway config; cbFactory.create(...).run(..., \
+fallback); @CircuitBreaker, @Retry or @Retryable; a Resilience4j (or Hystrix) config bean \
+or block.
+- Benefit to explain: one slow or failing service can't take its callers down with it, \
+and short failures are absorbed without anyone stepping in.
+- Conditions: when the called service is slow, down or briefly unavailable (overload, a \
+deploy, a network blip).
+
+Pattern "health-checks" (tc_category: automation)
+- Genuine TC: the service exposes a health endpoint that tools can poll to restart it or \
+route around it: spring-boot-starter-actuator (gives /actuator/health; the dependency alone \
+counts), a custom HealthIndicator, or Kubernetes liveness/readiness probes in the service's \
+own folder.
+- Benefit to explain: the platform can notice a sick instance and restart it or stop \
+sending it traffic automatically.
+- Conditions: when something polls the endpoint (Kubernetes, a load balancer, an admin \
+server) and an instance hangs or loses a dependency.
+
+Pattern "saga" (tc_category: modularity)
+- Genuine TC: a business action across several services where each step has a \
+compensating undo step: an orchestrator that calls the steps and runs compensations on \
+failure, event handlers that undo earlier steps (choreography), or a saga library (Axon, \
+Eventuate, Temporal). One saga is one candidate: the coordinating service, or for \
+choreography the service that starts it.
+- Benefit to explain: each service keeps its own data, yet the system returns to a \
+consistent state when a step fails halfway, without a distributed transaction or lock.
+- Conditions: when a later step fails after earlier steps have already completed.
+
+What is NOT credit. Check this list before you answer. If the evidence is only one of \
+these, set is_tc to false and name it in not_tc_reason:
+1. A timeout alone (e.g. .timeout(Duration.ofSeconds(2))): it fails fast but doesn't retry \
+or open a breaker.
+2. A fallback endpoint (e.g. a FallbackController) on its own: it is just an endpoint.
+3. A resilience library dependency in a build file with no place that uses it.
+4. Retries or health checks in a root docker-compose.yml or other file outside every \
+service.
+5. management.* health settings, or a metrics endpoint, with no actuator dependency, health \
+indicator or probe.
+6. A single local @Transactional, or a catch that only rolls back a transaction, releases a \
+lock or permit, or cancels a future: that is not a saga.
+7. Calls to several services with no undo step (e.g. reading from two services and \
+combining the results): that is not a saga.
+8. In a choreography, a service that only reacts to events and compensates: the saga \
+belongs to the service that starts it.
+Otherwise, judge the candidate by its pattern's "Genuine TC" line.
+
+Only list tc_signals that appear in the code snippet. Anything you can't verify from \
+the snippet (e.g. whether anything polls the health endpoint, how the fallback behaves) \
+goes in tc_conditions as an assumption, not in tc_signals."""
+)
+
+STAGE3_RESILIENCE_V2 = Prompt("stage3-resilience-v2", _STAGE3_RESILIENCE_V2_SYSTEM, _STAGE3_V1_USER)
+
+
 _STAGE3_ADR_V1_SYSTEM = """\
 You are a software architecture expert writing Architecture Decision Records \
 (MADR 4.0) for Technical Credit (TC) found in a microservices system.
@@ -362,6 +465,8 @@ PROMPTS: dict[str, Prompt] = {
         STAGE3_OBSERVABILITY_V2,
         STAGE3_CONTRACTS_V1,
         STAGE3_CONTRACTS_V2,
+        STAGE3_RESILIENCE_V1,
+        STAGE3_RESILIENCE_V2,
     )
 }
 ADR_PROMPTS: dict[str, Prompt] = {p.version: p for p in (STAGE3_ADR_V1,)}
