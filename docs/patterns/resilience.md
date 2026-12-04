@@ -31,3 +31,24 @@ development set are added after labels freeze on Nov 20.
 3. Does a dependency in `pom.xml` with no use site count? The rule says no.
 4. Health checks: is a default Actuator `/health` with no custom indicator TC,
    or only non-trivial checks (the spec says "non-trivial logic")?
+   **Answered in GUIDELINES.md:** the actuator dependency alone counts.
+
+## Rules
+
+Run both with `tc-rules-resilience --repo <target folder>` (`--pattern` to pick one). The
+repo name and commit come from targets.yaml.
+
+| Pattern | Module | Unit | PetClinic (dev) |
+|---|---|---|---|
+| `circuit-breaker-retry` | `rules/resilience/circuit_breaker.py` | `line_range` | 4/4 found, 0 false positives |
+| `health-checks` | `rules/resilience/health_checks.py` | `service` | 5/5 found, 0 false positives |
+| `saga` | not yet | `service` | no instances in PetClinic or the test set |
+
+`health-checks` (`automation-health-checks-01`): one candidate per service with
+`spring-boot-starter-actuator` in its own build file, a custom actuator health indicator
+(class or `@Bean`), or a Kubernetes probe in a YAML file inside the service folder. The
+snippet lists every signal as `strong:`, plus `management.*` health settings as
+`supporting:`, which never count alone. Not detected: health checks outside every service
+(e.g. a root `docker-compose.yml`), and actuator inherited only from a parent pom.
+
+The dev scores are optimistic: the rules and the labels follow the same guideline.
