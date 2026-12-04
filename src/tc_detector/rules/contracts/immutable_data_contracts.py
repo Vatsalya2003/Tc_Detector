@@ -55,11 +55,11 @@ from tree_sitter import Language, Node, Parser
 from tc_detector.contracts.candidate import Candidate, Category, Unit
 from tc_detector.rules.contracts.common import (
     Service,
-    find_services,
-    head_commit,
+    load_services,
     service_files,
     trim_snippet,
 )
+from tc_detector.scanner import Inventory
 
 PATTERN = "immutable-data-contracts"
 CATEGORY = Category.API_STABILITY
@@ -367,29 +367,26 @@ def detect(
     repo: Path | str,
     repo_name: str | None = None,
     commit: str | None = None,
+    inventory: Inventory | None = None,
 ) -> list[Candidate]:
     """Run the rule over a checkout and return validated file-unit candidates.
 
     `repo_name` defaults to the checkout's folder name. scripts/clone_targets.py clones
     each target into targets/<name>, so that folder name is the target's `name` in
     targets.yaml (e.g. `spring-petclinic-microservices`). Pass it explicitly otherwise.
-    `commit` defaults to the checkout's HEAD.
+    `commit` defaults to the checkout's HEAD. Pass `inventory` to reuse a scan; otherwise
+    the repo is scanned here.
     """
-    repo = Path(repo).resolve()
-    repo_name = repo_name or repo.name
-    commit = commit or head_commit(repo)
-    services = find_services(repo)
-    roots = [s.root for s in services]
+    _, inv, services = load_services(repo, repo_name, commit, inventory)
+    repo_name, commit = inv.repo, inv.commit
     candidates = []
     for service in services:
-        candidates += _service_candidates(service, roots, repo_name, commit)
+        candidates += _service_candidates(service, repo_name, commit)
     return candidates
 
 
-def _service_candidates(
-    service: Service, roots: list[Path], repo_name: str, commit: str
-) -> list[Candidate]:
-    files = [_parse(p, service.root) for p in service_files(service, roots, ".java")]
+def _service_candidates(service: Service, repo_name: str, commit: str) -> list[Candidate]:
+    files = [_parse(p, service.root) for p in service_files(service, "java")]
     boundary_files = [f for f in files if f.boundary]
     candidates = []
     for java in files:
