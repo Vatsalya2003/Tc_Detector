@@ -14,7 +14,7 @@ write down what happened, and decide as a team before anything is re-run.
 Nothing in this section touches the held-out repo.
 
 **Labels** (`ground_truth/cs6510-checkout-microservices.json`)
-- [ ] B's patterns, primary A: #37 merged
+- [x] B's patterns, primary A: #37 merged (11 `immutable-data-contracts` labels)
 - [ ] D's patterns, primary C (Neil): merged
 - [ ] A's and C's patterns: 0 labels, logged in `LABELLING_LOG.md` (done: #29, #36)
 - [ ] Held-out agreement sample drawn (seed 2026) and merged. Only B's and D's patterns have labels to sample.
@@ -25,26 +25,29 @@ Nothing in this section touches the held-out repo.
 - [ ] observability: `tc-rules-observability`, all three rules (done: #39)
 - [ ] contracts: the three rules. #44 (scanner refactor) is optional: on PetClinic its output is
       byte-for-byte the same, and on `week6-events` it reads the same files.
-- [ ] resilience: `tc-rules-resilience`. Only `circuit-breaker-retry` has a rule. `health-checks`
-      and `saga` have none, so their recall is 0 unless the rules land before this run.
+- [ ] resilience: `tc-rules-resilience`: `circuit-breaker-retry` and `health-checks` (#52).
+      `saga` has no rule until #53 merges. The course repo has 0 saga labels, so without the rule
+      there is simply no saga candidate, and with it every saga candidate is a false positive.
 
 **Prompts** (`src/tc_detector/llm/prompts.py` on `main`)
 
 | Area | Frozen prompt | Merged? |
 |---|---|---|
 | abstraction | `stage3-abstraction-v2` | yes |
-| observability | `stage3-observability-v2` | #40 |
-| contracts | `stage3-contracts-v2` | #46 |
+| observability | `stage3-observability-v2` | yes (#40) |
+| contracts | `stage3-contracts-v2` | yes (#46) |
 | resilience | *none yet: `stage3-v1`, unless Neil freezes one first* | — |
 
 **Team decisions**
 - [ ] Model for the Claude step (#49). The options are Haiku for every category, Sonnet for every
       category, or Haiku with Sonnet for contracts only. Neil voted for Sonnet everywhere. Fill
       `MODEL` in section 2 with the answer.
-- [ ] #48 (role/consumers/history context) stays **unmerged** until this run is done, so the
-      held-out inputs match what every dev comparison measured (agreed on #48).
-- [ ] #43 (`score.py --category`) merged, or every score below counts other owners' labels as
-      missed.
+- [ ] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
+      inputs match what every dev comparison measured (agreed on #48). It merged early, on
+      2026-12-04: with it, `tc-attribute --repo` adds role, consumers and git history to every
+      prompt. Revert it first, or record the team's decision to keep it (proposed on #48).
+- [x] #43 (`score.py --category`) merged. Without it, every score below would count other
+      owners' labels as missed.
 
 **Setup**
 - [ ] `uv sync` done, `.env` holds `ANTHROPIC_API_KEY`, and `uv run python scripts/check_api_key.py`
@@ -55,7 +58,9 @@ Nothing in this section touches the held-out repo.
 only, no API calls). The rules gave 8 abstraction, 8 observability, 17 contracts and 4 resilience
 candidates. Scored per area, abstraction, observability and contracts came out 1.00 / 1.00.
 Resilience came out 1.00 / 0.44: `circuit-breaker-retry` was 4/4, and `health-checks` was 0/5
-because it has no rule. An empty candidates file goes through `tc-attribute` without error.
+because it had no rule yet. An empty candidates file goes through `tc-attribute` without error.
+Re-run for resilience on 2026-12-04, after #52: 9 candidates, 1.00 / 1.00 (`circuit-breaker-retry`
+4/4, `health-checks` 5/5).
 
 ## 2. Set up (bash, from the repo root)
 
@@ -75,6 +80,8 @@ mkdir -p $OUT/candidates $OUT/claude
 
 Always pass `--repo-name $NAME --commit $SHA`. Otherwise candidates are named after the folder
 (`week6-events`), nothing matches the labels, and every score comes out 0 without an error.
+`tc-rules-resilience` also needs `--held-out`: since #52 it refuses the `role: test` target
+without it (exit 2), and `set -e` would stop the run there.
 
 ## 3. Rules (free, no API calls)
 
@@ -86,7 +93,8 @@ uv run tc-rules-observability --repo $REPO --repo-name $NAME --commit $SHA --out
 for rule in immutable_data_contracts versioned_api event_schema_versioning; do
   uv run python -m tc_detector.rules.contracts.$rule $REPO --repo-name $NAME --commit $SHA
 done > $OUT/candidates/contracts.jsonl
-uv run tc-rules-resilience --repo $REPO --repo-name $NAME --commit $SHA --out $OUT/candidates/resilience.jsonl
+uv run tc-rules-resilience --repo $REPO --repo-name $NAME --commit $SHA --held-out \
+  --out $OUT/candidates/resilience.jsonl
 wc -l $OUT/candidates/*.jsonl                     # N per area, for the cost check in section 5
 ```
 
@@ -170,6 +178,6 @@ What the labels already say about the test set (`LABELLING_LOG.md`):
 
 ## 8. Afterwards
 
-- #48 can merge. Neil then runs "context vs no context" on the dev set as its own experiment.
+- #48 can (re-)land. Neil then runs "context vs no context" on the dev set as its own experiment.
 - Any rule or prompt change that the test results suggest is written down as future work.
   It is never a re-run of this file.
