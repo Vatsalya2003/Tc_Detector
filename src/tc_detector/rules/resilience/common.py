@@ -8,13 +8,43 @@ when it lands. Candidates themselves are built with the shared, frozen
 
 from __future__ import annotations
 
+import argparse
 import subprocess
-from collections.abc import Iterator
+import sys
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from tc_detector.contracts.candidate import Candidate, Category, Unit
 from tc_detector.contracts.ids import SNIPPET_MAX_CHARS
+from tc_detector.targets import resolve_target
+
+
+def rule_main(prog: str, detect: Callable[..., list[Candidate]], argv: list[str] | None) -> int:
+    """`python -m <rule module> <folder>`: print one rule's candidates as JSON Lines.
+
+    The repo name and commit come from targets.yaml (like `tc-rules-resilience`), so a
+    subfolder target isn't named after its folder.
+    """
+    p = argparse.ArgumentParser(prog=prog)
+    p.add_argument("repo_path", type=Path)
+    p.add_argument(
+        "--repo-name", help="default: from targets.yaml; required for a folder not listed there"
+    )
+    p.add_argument("--commit", help="default: the pin in targets.yaml, else the checkout's HEAD")
+    p.add_argument("--held-out", action="store_true", help="allow the role: test target")
+    args = p.parse_args(argv)
+    try:
+        name, commit = resolve_target(
+            args.repo_path, args.repo_name, args.commit, held_out=args.held_out
+        )
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    for candidate in detect(args.repo_path, name, commit):
+        print(candidate.to_json())
+    return 0
+
 
 EXCLUDED_DIRS = {
     ".git",
