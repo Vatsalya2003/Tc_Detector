@@ -1,0 +1,34 @@
+{
+  "repo": "spring-kafka-microservices-app",
+  "commit": "5b747e44ccc0992556e1e14432957a18514455fd",
+  "seed": 2026,
+  "percent": 20,
+  "rows": [
+    {
+      "label_id": "spring-kafka-microservices-app:order-service:src/main/resources/application.yaml:50-73:circuit-breaker-retry",
+      "service": "order-service",
+      "file": "src/main/resources/application.yaml",
+      "line_start": 50,
+      "line_end": 73,
+      "unit": "line_range",
+      "pattern": "circuit-breaker-retry",
+      "second_labeller": "A",
+      "second_is_tc": null,
+      "adjudicated_by": null,
+      "final_is_tc": null
+    },
+    {
+      "label_id": "spring-kafka-microservices-app:product-service:src/main/resources/application.yaml:file:structured-logging",
+      "service": "product-service",
+      "file": "src/main/resources/application.yaml",
+      "line_start": null,
+      "line_end": null,
+      "unit": "file",
+      "pattern": "structured-logging",
+      "second_labeller": "C",
+      "second_is_tc": null,
+      "adjudicated_by": null,
+      "final_is_tc": null
+    }
+  ]
+}
