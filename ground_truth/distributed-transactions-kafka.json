@@ -1,0 +1,38 @@
+[
+  {
+    "label_id": "distributed-transactions-kafka:common-lib:src/main/avro/Order.avsc:file:event-schema-versioning",
+    "repo": "distributed-transactions-kafka",
+    "commit": "eac0785df5cc99122360fd45f7cd7b99581ac45b",
+    "service": "common-lib",
+    "file": "src/main/avro/Order.avsc",
+    "line_start": null,
+    "line_end": null,
+    "unit": "file",
+    "pattern": "event-schema-versioning",
+    "category": "modularity",
+    "is_tc": true,
+    "labeller": "A",
+    "second_labeller": null,
+    "second_is_tc": null,
+    "adjudicated_by": null,
+    "notes": "Avro schema of the order event on all 3 topics; registry-backed (schema.registry.url + Confluent Avro serdes); no defaults or version"
+  },
+  {
+    "label_id": "distributed-transactions-kafka:common-lib:src/main/avro/OrderKey.avsc:file:event-schema-versioning",
+    "repo": "distributed-transactions-kafka",
+    "commit": "eac0785df5cc99122360fd45f7cd7b99581ac45b",
+    "service": "common-lib",
+    "file": "src/main/avro/OrderKey.avsc",
+    "line_start": null,
+    "line_end": null,
+    "unit": "file",
+    "pattern": "event-schema-versioning",
+    "category": "modularity",
+    "is_tc": true,
+    "labeller": "A",
+    "second_labeller": null,
+    "second_is_tc": null,
+    "adjudicated_by": null,
+    "notes": "unsure: key schema (orderId), not the event body; same registry"
+  }
+]
