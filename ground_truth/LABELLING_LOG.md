@@ -39,6 +39,31 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: spring-kafka-microservices-app @ 5b747e4 (structured-logging, labeller D)
+
+- **Repo:** `spring-kafka-microservices-app` at `5b747e44ccc0992556e1e14432957a18514455fd`, an added
+  held-out repo (`role: test`).
+- **Who:** labeller D (Karan), primary labeller for Person A's patterns, here `structured-logging` only,
+  from GUIDELINES.md only. Done before looking at any rule, prompt or Claude output for this repo.
+- **Scope:** `structured-logging` over all 7 services: `admin-server`, `api-gateway`, `discovery-server`,
+  `inventory-service`, `notification-service`, `order-service`, `product-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `structured-logging` | 3 | One label per config file whose `logging.pattern.level` includes `%X{traceId}` and `%X{spanId}`: `api-gateway` `src/main/resources/application.properties` (line 54; Zipkin tracing configured at 49-50), `discovery-server` `src/main/resources/application.yaml` (43-44), `product-service` `src/main/resources/application.yaml` (31-33). |
+
+- **Near-miss skipped** (no `is_tc: false` label, per "Patterns the repo doesn't have"):
+  - `notification-service` `NotificationServiceApplication.java` lines 29-33: logs the trace ID inside one log
+    message (`tracer.currentSpan().context().traceId()`), with no `MDC.put` and no logging pattern. Treated as the
+    "`log.info(... id)` doesn't count" edge case.
+- **Nothing else:** there are no logback or log4j files; no `MDC`, `LogstashEncoder` or `logging.structured`
+  anywhere; and no trace-ID pattern in `admin-server`, `inventory-service` or `order-service`.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at. Only `git grep` and file reads
+  were used, with output kept out of the repo.
+- **Pending:** the agreement sample (seed 2026); C is second labeller for A's patterns.
+
+---
+
 ## 2026-12-06: distributed-transactions-kafka @ eac0785 (distributed-tracing, labeller D)
 
 - **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`, an added
