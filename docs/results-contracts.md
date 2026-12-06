@@ -9,6 +9,36 @@ Claude prompt: `stage3-contracts-v2`, frozen after the v1/v2 comparison in `docs
 (`results/contracts/dev/prompts-v1-vs-v2/`). Raw outputs: `results/contracts/dev/`. Total cost of
 everything below, including the prompt comparison: **$0.15**.
 
+## Test set (held-out run, 2026-12-06)
+
+The one scored run (`docs/heldout-run.md`), results in `results/heldout/` (#85): Sonnet (#49),
+`stage3-contracts-v2`, effort `medium`. Contracts used 20 Claude calls, **$0.0703** ($0.0634 on the
+course repo, $0.0069 on `distributed-transactions-kafka`).
+
+| Repo | Pattern | Labels | Candidates | Rules only P / R | Rules + Claude (Sonnet) P / R |
+|---|---|---|---|---|---|
+| course repo (`week6-events`) | `immutable-data-contracts` | 11 | 18 | 0.61 / 1.00 | 0.61 / 1.00 |
+| course repo | `versioned-api`, `event-schema-versioning` | 0 | 0 | nothing to score | nothing to score |
+| `distributed-transactions-kafka` | `event-schema-versioning` | 2 | 2 | 1.00 / 1.00 | 1.00 / 1.00 |
+
+- **Recall held.** The rule found all 11 labelled course-repo records and both Avro schemas
+  (`Order.avsc`, and `OrderKey.avsc`, which the labeller marked unsure).
+- **Precision fell from 0.94 on the dev set to 0.61.** The 7 false finds:
+  - the 5 gateway `dto/` files (`AnalyticsDtos`, `ApiError`, `CatalogDtos`, `InventoryDtos`, `TransactionDtos`):
+    HTTP bodies for the outside load client, ruled "not counted" in #65;
+  - `BasketBook`, whose `ScanView` record stays inside the gateway;
+  - `contracts` `TopicSpec`, topic set-up rather than a message.
+
+  `TopicSpec` and `BasketBook.ScanView` were near-misses in the 2026-12-01 labelling entry, and the gateway
+  DTOs were the open question #65 settled. All of that was written before any rule ran on the repo.
+- **Claude removed none.** Sonnet confirmed all 18 at confidence 3, all `api-stability`. Its signals
+  are "record" and the folder name (`dto`, `contracts`, `events`), the same signals the rule used. The v2
+  prompt's "record used only inside one service" check never fired, because no snippet shows who reads
+  the record. It is the weak-wire-evidence gap from the dev set again, this time costing precision
+  instead of recall.
+- **What it can't tell:** 13 labels across two patterns; `versioned-api` has no held-out positives, so
+  it is still unscored on real code.
+
 ## Re-scored on 16 labels (2026-12-06)
 
 The PetClinic agreement tie-break (#77) changed one label: genai-service `dto/VisitDetails.java` is now
@@ -110,9 +140,9 @@ $0, saving $0.096. The Batch API wasn't tried: the wrapper has no way to use it.
 
 ## Known gaps
 
-- **Only one pattern has real data.** `versioned-api` and `event-schema-versioning` were tested
-  only by the rules' synthetic tests and 5 hand-made negatives. Their accuracy on real code is
-  unknown. ecommerce-app (#45) has 3 OpenAPI specs and 13 Avro schemas, and gives them real
+- **Only one pattern has real dev data.** `versioned-api` and `event-schema-versioning` were tested
+  on the dev set only by the rules' synthetic tests and 5 hand-made negatives. The held-out run gave
+  `event-schema-versioning` its first real score (2 of 2, above); `versioned-api` is still unscored. ecommerce-app (#45) has 3 OpenAPI specs and 13 Avro schemas, and gives them real
   candidates once it is labelled.
 - **The wrong candidates are hand-made.** The rule made no wrong candidate on PetClinic, so the 8
   negatives were written from GUIDELINES.md's "doesn't count" cases. They show the prompt can
