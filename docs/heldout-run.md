@@ -35,7 +35,7 @@ Nothing in this section touches the held-out repo.
 | abstraction | `stage3-abstraction-v2` | yes |
 | observability | `stage3-observability-v2` | yes (#40) |
 | contracts | `stage3-contracts-v2` | yes (#46) |
-| resilience | *none yet: `stage3-v1`, unless Neil freezes one first* | — |
+| resilience | `stage3-resilience-v2` | yes (#55; frozen by Experiment 1, `docs/prompt-log.md`) |
 
 **Team decisions**
 - [ ] Model for the Claude step (#49). The options are Haiku for every category, Sonnet for every
@@ -112,7 +112,7 @@ confirmed() {  # confirmed <area>: keep the candidates Claude said yes to
 attr abstraction   stage3-abstraction-v2   && confirmed abstraction
 attr observability stage3-observability-v2 && confirmed observability
 attr contracts     stage3-contracts-v2     && confirmed contracts
-attr resilience    stage3-v1               && confirmed resilience   # or Neil's frozen prompt
+attr resilience    stage3-resilience-v2    && confirmed resilience
 ```
 
 An area with 0 candidates writes empty files and costs nothing.
