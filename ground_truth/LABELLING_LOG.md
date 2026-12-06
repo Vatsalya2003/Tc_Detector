@@ -8,6 +8,89 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: spring-kafka-microservices-app @ 5b747e4
+
+- **Repo:** `spring-kafka-microservices-app` at `5b747e44ccc0992556e1e14432957a18514455fd`, an added
+  held-out repo (`role: test`). It is labelled **only** for `structured-logging` and `circuit-breaker-retry`.
+  Score it only on those patterns (`score.py --pattern`).
+- **Who:** labeller B (Abhishek), primary labeller for Person C's patterns, from GUIDELINES.md only.
+  No rule had been run on this repo.
+- **Scope:** all 7 services: `admin-server`, `api-gateway`, `discovery-server`, `inventory-service`,
+  `notification-service`, `order-service`, `product-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `circuit-breaker-retry` | 2 | Both in `order-service`, around its call to `inventory-service` (`OrderService.java` lines 63-68). `OrderController.java` lines 30-32: `@CircuitBreaker(name = "inventory", fallbackMethod = ...)`, `@TimeLimiter` and `@Retry` on `placeOrder`. `application.yaml` lines 50-73: the `resilience4j` block for the `inventory` instance (circuit breaker, time limiter, retry). |
+
+- **Near-misses skipped:**
+  - `admin-server` `pom.xml` lines 41-44: `spring-retry` dependency, with no `@EnableRetry`, `@Retryable` or
+    `RetryTemplate` anywhere. An unused dependency.
+  - `api-gateway` routes (`application.properties` lines 22-39): no `CircuitBreaker` or `Retry` filter.
+  - `order-service` `fallbackMethod` (lines 40-42): covered by the breaker label.
+  - `order-service` `management.health.circuitbreakers` (`application.yaml` lines 37-40): exposes the
+    breaker's state, not part of the breaker.
+- **Pending:** `structured-logging` (primary D). Then the agreement sample: A is second for `circuit-breaker-retry`.
+
+---
+
+## 2026-12-06: distributed-transactions-kafka @ eac0785
+
+- **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`, an added
+  held-out repo (`role: test`). It is labelled **only** for `saga`, `event-schema-versioning`,
+  `distributed-tracing` and `health-checks`. Score it only on those patterns (`score.py --pattern`).
+- **Who:** labeller B (Abhishek), primary labeller for Person C's patterns (`saga`, `health-checks`), from
+  GUIDELINES.md only. No rule had been run on this repo.
+- **Scope:** all 4 modules: `common-lib`, `order-service`, `payment-service`, `stock-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `saga` | 1 | `order-service`, the service that starts the saga (choreography over Kafka). `OrderController.java` lines 32-38 and `OrderGeneratorService.java` line 71 publish `NEW` orders to `orders`. `payment-service` and `stock-service` reserve and reply on `orders.payment` / `orders.stock`. `order-service` joins the replies (`OrderServiceApplication.java` lines 88-100) and publishes `CONFIRMED`, `REJECT` or `ROLLBACK` (`OrderManagementService.java` lines 30-36). On `ROLLBACK`, the side that accepted undoes its reservation (`payment-service` `OrderManagementService.confirm()` lines 41-53, `stock-service` `OrderManageService.confirm()` lines 42-53). |
+| `health-checks` | 3 | `order-service`, `payment-service`, `stock-service`: each declares `spring-boot-starter-actuator` (`build.gradle` line 9, 10, 10). |
+
+- **Near-misses skipped:**
+  - `saga`: `payment-service` and `stock-service` only react and compensate, so they get no label of their
+    own (choreography edge case). One saga, one label.
+  - `health-checks`: `common-lib` is a library with Avro schemas and constants, with no Spring Boot app or
+    actuator. The Kubernetes manifests in `k8s/app/` (repo root) have no liveness or readiness probes.
+- **Pending:** `distributed-tracing` (primary D). Then the agreement sample: A is second for `saga` and
+  `health-checks`. `event-schema-versioning` (primary A) is in the entry below; its labels and these were
+  combined in the same file when #63 merged, both kept.
+
+---
+
+## 2026-12-06: distributed-transactions-kafka @ eac0785
+
+- **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`
+  (`github.com/ashutoshsahoo/distributed-transactions-kafka`), a held-out test repo.
+  Pinned in `targets.yaml` on `main` since #62 (`role: test`).
+- **Who:** labeller A (Vatsalya), primary labeller for Person B's patterns, here `event-schema-versioning`
+  only, labelling from GUIDELINES.md only. Done before looking at any rule or Claude output.
+- **Scope:** `event-schema-versioning` only, over all 4 services found by the scanner: `common-lib`,
+  `order-service`, `payment-service`, `stock-service`. B's other patterns on this repo aren't covered here.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `event-schema-versioning` | 2 | The two Avro schemas in `common-lib/src/main/avro/`: `Order.avsc`, the order event that is the value of every record on `orders`, `orders.payment` and `orders.stock`; and `OrderKey.avsc`, the record key (`orderId` only), labelled as unsure. All three services use them through Confluent's schema registry (`schema.registry.url`, `KafkaAvroSerializer`/`KafkaAvroDeserializer`, `SpecificAvroSerde`). Neither schema has field defaults or a version in its name or namespace, and no registry compatibility level is set. |
+
+- **Near-misses skipped** (no `is_tc: false` labels, per "Patterns the repo doesn't have"): order-service
+  `OrderDto.java`, an HTTP response body never sent to Kafka; the registry settings in the three services'
+  `application.yml`; and the registry-backed serdes in order-service `OrderServiceApplication.java`. The last
+  four are evidence for the two schemas, not schema files.
+- **Schema registry server is outside any service:** it runs from the root `kraft-kafka-schema-registry-ui.yml`
+  and `k8s/kafka/kafka-kraft-stack.yaml`, and `k8s/app/*-v1.yml` pass its URL to the services. Files outside
+  any service can't be labelled (known limitation), so they are evidence only.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at.
+  Only the scanner was run, with output kept out of the repo.
+- **Pending:**
+  - **Second labeller:** D (Karan) for B's patterns. Draw the agreement sample (seed 2026) once these are frozen;
+    D answers it without opening the label file first.
+  - **Same file on another branch:** `origin/abhi/added-test-labels-c` also creates
+    `ground_truth/distributed-transactions-kafka.json`. It wasn't opened here, because A is a blind second labeller
+    for its patterns. The second of the two PRs to merge will conflict on that file, so someone who isn't labelling
+    those patterns blind should combine them.
+
+---
+
 ## 2026-12-06: cs6510-checkout-microservices @ 241caa7 (gateway DTO ruling)
 
 - **Ruling (Abhi, owner of `immutable-data-contracts`):** the 5 gateway `dto/` files (`AnalyticsDtos`,
