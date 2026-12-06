@@ -1,0 +1,28 @@
+## spring-cloud-demo externalised-config: rules only
+Only pattern externalised-config
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          6      0        n/a    0.00
+
+By pattern
+group                candidates    TP    FP  TC labels  found  precision  recall
+externalised-config           0     0     0          6      0        n/a    0.00
+
+By category
+group            candidates    TP    FP  TC labels  found  precision  recall
+configurability           0     0     0          6      0        n/a    0.00
+## spring-cloud-demo externalised-config: rules + Claude (claude-sonnet-5-5)
+Only pattern externalised-config
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          6      0        n/a    0.00
+
+By pattern
+group                candidates    TP    FP  TC labels  found  precision  recall
+externalised-config           0     0     0          6      0        n/a    0.00
+
+By category
+group            candidates    TP    FP  TC labels  found  precision  recall
+configurability           0     0     0          6      0        n/a    0.00

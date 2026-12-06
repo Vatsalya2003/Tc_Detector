@@ -1,0 +1,104 @@
+## abstraction: rules only
+Only category abstraction, configurability
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          1      0        n/a    0.00
+
+By pattern
+group    candidates    TP    FP  TC labels  found  precision  recall
+gateway           0     0     0          1      0        n/a    0.00
+
+By category
+group        candidates    TP    FP  TC labels  found  precision  recall
+abstraction           0     0     0          1      0        n/a    0.00
+## abstraction: rules + Claude (claude-sonnet-5-5)
+Only category abstraction, configurability
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          1      0        n/a    0.00
+
+By pattern
+group    candidates    TP    FP  TC labels  found  precision  recall
+gateway           0     0     0          1      0        n/a    0.00
+
+By category
+group        candidates    TP    FP  TC labels  found  precision  recall
+abstraction           0     0     0          1      0        n/a    0.00
+## observability: rules only
+Only category observability
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          0      0        n/a     n/a
+
+By pattern
+group  candidates    TP    FP  TC labels  found  precision  recall
+
+By category
+group  candidates    TP    FP  TC labels  found  precision  recall
+## observability: rules + Claude (claude-sonnet-5-5)
+Only category observability
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          0      0        n/a     n/a
+
+By pattern
+group  candidates    TP    FP  TC labels  found  precision  recall
+
+By category
+group  candidates    TP    FP  TC labels  found  precision  recall
+## contracts: rules only
+Only category api-stability, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all            18    11     7         11     11       0.61    1.00
+
+By pattern
+group                     candidates    TP    FP  TC labels  found  precision  recall
+immutable-data-contracts          18    11     7         11     11       0.61    1.00
+
+By category
+group          candidates    TP    FP  TC labels  found  precision  recall
+api-stability          18    11     7         11     11       0.61    1.00
+## contracts: rules + Claude (claude-sonnet-5-5)
+Only category api-stability, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all            18    11     7         11     11       0.61    1.00
+
+By pattern
+group                     candidates    TP    FP  TC labels  found  precision  recall
+immutable-data-contracts          18    11     7         11     11       0.61    1.00
+
+By category
+group          candidates    TP    FP  TC labels  found  precision  recall
+api-stability          18    11     7         11     11       0.61    1.00
+## resilience: rules only
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          0      0        n/a     n/a
+
+By pattern
+group  candidates    TP    FP  TC labels  found  precision  recall
+
+By category
+group  candidates    TP    FP  TC labels  found  precision  recall
+## resilience: rules + Claude (claude-sonnet-5-5)
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          0      0        n/a     n/a
+
+By pattern
+group  candidates    TP    FP  TC labels  found  precision  recall
+
+By category
+group  candidates    TP    FP  TC labels  found  precision  recall
