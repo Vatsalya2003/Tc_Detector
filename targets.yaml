@@ -58,3 +58,10 @@ targets:
     url: https://github.com/ENate/spring-kafka-microservices-app
     commit: 5b747e44ccc0992556e1e14432957a18514455fd  # 2026-06-18
     role: test
+
+  # Labelled for: externalised-config only (backup for the configurability gap; labeller C).
+  # 9 Spring Cloud modules (Zuul gateway, config server, Eureka). MIT. Last master commit.
+  - name: piggymetrics
+    url: https://github.com/sqshq/piggymetrics
+    commit: 6bb2cf9ddbca980b664d3edbb6ff775d75369278  # 2021-11-15
+    role: test

@@ -8,6 +8,31 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: piggymetrics @ 6bb2cf9
+
+- **Repo:** `piggymetrics` at `6bb2cf9ddbca980b664d3edbb6ff775d75369278`, an added held-out repo
+  (`role: test`) for the configurability gap.
+- **Scope: `externalised-config` only.** This repo was labelled for no other pattern, so it is scored
+  only on `externalised-config` (`score.py --pattern externalised-config`).
+- **Who:** labeller C (Neil), primary labeller for Person D's patterns, labelling from GUIDELINES.md only.
+  Done before looking at any rule, prompt or Claude output for this repo.
+- **Services:** all 9 found by the scanner: `account-service`, `auth-service`, `config`, `gateway`,
+  `monitoring`, `notification-service`, `registry`, `statistics-service`, `turbine-stream-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `externalised-config` | 8 | Every service except `config` loads its config from the config server: `src/main/resources/bootstrap.yml` lines 5-6, `spring.cloud.config.uri: http://config:8888`. This older form counts per the 2026-12-06 ruling in the GUIDELINES.md change log. |
+
+- **Near-miss skipped:** `config` is the config server. It serves the shared files (`classpath:/shared`)
+  to the others, but its own config is its local `application.yml`, the guideline's negative example.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at. Only the scanner and
+  `git grep` searches were run, with output kept out of the repo.
+- **Consequence:** `configurability` now has positives in the test set (8, all `externalised-config`).
+  `feature-flags` still has none in any test repo.
+- **Pending:** agreement sample (seed 2026): second labeller for D's patterns is B (Abhi).
+
+---
+
 ## 2026-12-05: cs6510-checkout-microservices @ 241caa7
 
 - **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`

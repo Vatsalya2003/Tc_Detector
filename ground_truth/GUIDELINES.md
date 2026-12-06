@@ -176,6 +176,8 @@ It is a service registry (Eureka). It helps services find each other but routes 
 **Counts as TC:**
 - `spring.config.import` pointing at `configserver:`.
 - The `optional:` prefix still counts.
+- The older Spring Cloud form, `spring.cloud.config.uri` in `bootstrap.yml`, counts the same way
+  (ruling 2026-12-06, see the change log).
 
 **Matching unit:** `service`. One label per service that loads config from outside.
 
@@ -507,3 +509,4 @@ Record every change after a freeze here.
 
 | Date | label_id | Change | Reason | Who |
 |---|---|---|---|---|
+| 2026-12-06 | — (no existing label changes) | `externalised-config`: `spring.cloud.config.uri` in `bootstrap.yml` counts like `spring.config.import` of `configserver:` | Piggy Metrics (added held-out repo) uses the pre-2020 Spring Cloud form; "What it is" already covers it. No other target has a `bootstrap.yml` with it, so no existing label is affected | Ruled by D (Karan, pattern owner); recorded by C |
