@@ -8,6 +8,19 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: cs6510-checkout-microservices @ 241caa7 (gateway DTO ruling)
+
+- **Ruling (Abhi, owner of `immutable-data-contracts`):** the 5 gateway `dto/` files (`AnalyticsDtos`,
+  `ApiError`, `CatalogDtos`, `InventoryDtos`, `TransactionDtos`) are **not counted**. They are HTTP bodies
+  for the external load client and are never sent to another service. The guideline's "What it is" covers
+  objects sent between services, and those are the 11 `contracts` records, already labelled.
+  Recorded as an edge case in GUIDELINES.md, with a change-log row.
+- **Label changes:** none. `immutable-data-contracts` stays at 11 labels.
+- **Resolves:** the "Gateway DTO ruling" pending item in the 2026-12-01 entry below.
+- **Next:** the held-out agreement sample (seed 2026) for B's and D's patterns.
+
+---
+
 ## 2026-12-05: cs6510-checkout-microservices @ 241caa7
 
 - **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
