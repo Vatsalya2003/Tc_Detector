@@ -48,8 +48,8 @@
     "category": "configurability",
     "is_tc": true,
     "labeller": "C",
-    "second_labeller": null,
-    "second_is_tc": null,
+    "second_labeller": "B",
+    "second_is_tc": true,
     "adjudicated_by": null,
     "notes": "src/main/docker/run.sh line 30 (-Dspring.config.import=optional:configserver:$CONFIG_SERVER_URI, run by the Dockerfile CMD): loads its config from the config server when deployed; the application.yml import is only commented out for local runs"
   },
@@ -84,8 +84,8 @@
     "category": "configurability",
     "is_tc": true,
     "labeller": "C",
-    "second_labeller": null,
-    "second_is_tc": null,
+    "second_labeller": "B",
+    "second_is_tc": true,
     "adjudicated_by": null,
     "notes": "src/main/docker/run.sh line 30 (-Dspring.config.import=optional:configserver:$CONFIG_SERVER_URI, run by the Dockerfile CMD): loads its config from the config server when deployed; the application.yml import is only commented out for local runs"
   },

@@ -8,6 +8,43 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: spring-cloud-demo @ 736c72a (agreement sample)
+
+- **Sample:** `spring-cloud-demo-agreement.json`, seed 2026, 2 of 6 `externalised-config` labels (#84).
+  Second labeller: B, for D's pattern, answered and committed before opening `spring-cloud-demo.json`.
+- **Merged:** both answers copied into `spring-cloud-demo.json` with `agreement merge`. 2 of 2 agree
+  (`gateway-server`, `organization-service`), kappa n/a (every answer `true`). No tie-break needed.
+- **Why B said true:** each service's `src/main/docker/run.sh` (lines 29-30) starts it with
+  `spring.cloud.config.enabled=true` and `spring.config.import=optional:configserver:...`, and
+  `config-server` serves `config/<service>/`. `application.yml` turns config off and comments the import
+  out, for local runs only.
+- **Held-out agreement, all repos:** course repo 4/4, Kafka repos 6/6, `spring-cloud-demo` 2/2: 12 of 12.
+
+---
+
+## 2026-12-06: distributed-transactions-kafka and spring-kafka-microservices-app (agreement samples)
+
+- **Samples:** seed 2026 (#76). `distributed-transactions-kafka`: 4 of 9 labels. `spring-kafka-microservices-app`:
+  2 of 5. Second labellers: A for C's patterns (#81), C for A's (#80), D for B's (#78), each answered
+  before opening the label files.
+- **Merged:** all 6 answers copied into the two label files with `agreement merge`. No disagreements,
+  so no tie-break was needed.
+
+| Repo | Group | Sampled | Agreed | Agreement | Kappa |
+|---|---|---|---|---|---|
+| `distributed-transactions-kafka` | `saga`, `health-checks`, `distributed-tracing`, `event-schema-versioning` | 4 | 4 | 1.00 | n/a |
+| `spring-kafka-microservices-app` | `circuit-breaker-retry`, `structured-logging` | 2 | 2 | 1.00 | n/a |
+| both | all | 6 | 6 | 1.00 | n/a |
+
+- **Kappa is n/a:** every primary and second answer is `true` (GUIDELINES.md, "Agreement sample").
+- **Saga compensation bug (noted by A, checked):** `order-service` `OrderManagementService.java` line 33
+  sets the ROLLBACK source to `"PAYMENT"` or `"STOCK"`, but `payment-service` (line 47) and `stock-service`
+  (line 48) compare it with `"payment"` and `"stock"`, case-sensitively. So on ROLLBACK both services undo
+  their step, including the one that rejected and never made it. It's a defect in the compensation, not a
+  missing one, so the `saga` label stays `true`.
+
+---
+
 ## 2026-12-06: cs6510-checkout-microservices @ 241caa7 (agreement sample)
 
 - **Sample:** `cs6510-checkout-microservices-agreement.json`, seed 2026, 4 of 12 labels (#66). Second labellers:
