@@ -39,6 +39,56 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: spring-kafka-microservices-app @ 5b747e4
+
+- **Repo:** `spring-kafka-microservices-app` at `5b747e44ccc0992556e1e14432957a18514455fd`, an added
+  held-out repo (`role: test`). It is labelled **only** for `structured-logging` and `circuit-breaker-retry`.
+  Score it only on those patterns (`score.py --pattern`).
+- **Who:** labeller B (Abhishek), primary labeller for Person C's patterns, from GUIDELINES.md only.
+  No rule had been run on this repo.
+- **Scope:** all 7 services: `admin-server`, `api-gateway`, `discovery-server`, `inventory-service`,
+  `notification-service`, `order-service`, `product-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `circuit-breaker-retry` | 2 | Both in `order-service`, around its call to `inventory-service` (`OrderService.java` lines 63-68). `OrderController.java` lines 30-32: `@CircuitBreaker(name = "inventory", fallbackMethod = ...)`, `@TimeLimiter` and `@Retry` on `placeOrder`. `application.yaml` lines 50-73: the `resilience4j` block for the `inventory` instance (circuit breaker, time limiter, retry). |
+
+- **Near-misses skipped:**
+  - `admin-server` `pom.xml` lines 41-44: `spring-retry` dependency, with no `@EnableRetry`, `@Retryable` or
+    `RetryTemplate` anywhere. An unused dependency.
+  - `api-gateway` routes (`application.properties` lines 22-39): no `CircuitBreaker` or `Retry` filter.
+  - `order-service` `fallbackMethod` (lines 40-42): covered by the breaker label.
+  - `order-service` `management.health.circuitbreakers` (`application.yaml` lines 37-40): exposes the
+    breaker's state, not part of the breaker.
+- **Pending:** `structured-logging` (primary D). Then the agreement sample: A is second for `circuit-breaker-retry`.
+
+---
+
+## 2026-12-06: distributed-transactions-kafka @ eac0785
+
+- **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`, an added
+  held-out repo (`role: test`). It is labelled **only** for `saga`, `event-schema-versioning`,
+  `distributed-tracing` and `health-checks`. Score it only on those patterns (`score.py --pattern`).
+- **Who:** labeller B (Abhishek), primary labeller for Person C's patterns (`saga`, `health-checks`), from
+  GUIDELINES.md only. No rule had been run on this repo.
+- **Scope:** all 4 modules: `common-lib`, `order-service`, `payment-service`, `stock-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `saga` | 1 | `order-service`, the service that starts the saga (choreography over Kafka). `OrderController.java` lines 32-38 and `OrderGeneratorService.java` line 71 publish `NEW` orders to `orders`. `payment-service` and `stock-service` reserve and reply on `orders.payment` / `orders.stock`. `order-service` joins the replies (`OrderServiceApplication.java` lines 88-100) and publishes `CONFIRMED`, `REJECT` or `ROLLBACK` (`OrderManagementService.java` lines 30-36). On `ROLLBACK`, the side that accepted undoes its reservation (`payment-service` `OrderManagementService.confirm()` lines 41-53, `stock-service` `OrderManageService.confirm()` lines 42-53). |
+| `health-checks` | 3 | `order-service`, `payment-service`, `stock-service`: each declares `spring-boot-starter-actuator` (`build.gradle` line 9, 10, 10). |
+
+- **Near-misses skipped:**
+  - `saga`: `payment-service` and `stock-service` only react and compensate, so they get no label of their
+    own (choreography edge case). One saga, one label.
+  - `health-checks`: `common-lib` is a library with Avro schemas and constants, with no Spring Boot app or
+    actuator. The Kubernetes manifests in `k8s/app/` (repo root) have no liveness or readiness probes.
+- **Pending:** `distributed-tracing` (primary D). Then the agreement sample: A is second for `saga` and
+  `health-checks`. `event-schema-versioning` (primary A) is in the entry below; its labels and these were
+  combined in the same file when #63 merged, both kept.
+
+---
+
 ## 2026-12-06: distributed-transactions-kafka @ eac0785
 
 - **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`
