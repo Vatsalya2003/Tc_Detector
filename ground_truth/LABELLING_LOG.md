@@ -8,6 +8,28 @@ Newest entries first.
 
 ---
 
+## 2026-12-05: cs6510-checkout-microservices @ 241caa7
+
+- **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
+  (path `week6-events`), the held-out test set.
+- **Who:** labeller C (Neil), Job D: primary labeller for Person D's patterns, labelling from GUIDELINES.md only.
+  Done before looking at any rule, prompt or Claude output for these patterns.
+- **Scope:** all 8 services found by the scanner (listed in the 2026-11-27 entry below).
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `gateway` | 1 | `gateway`: the only service with a port and the only one the load client talks to (`application.properties` lines 2-5); its controllers forward requests to the other services as broker queries instead of the client calling them directly. No other service is an entry point. |
+| `externalised-config` | 0 | No labels. Every service reads a local `application.properties`; there's no `spring.config.import`, config server, Consul, Vault or config map anywhere. |
+| `feature-flags` | 0 | No labels. Near-misses skipped: `service-support` `EventJson` lines 20-21 (`.disable(...)` on Jackson serialization settings: hard-coded library settings, not an app feature switched without a code change), and the `@ConfigurationProperties` settings classes (timeouts, broker address: config, not on/off switches). |
+
+- **No rule run:** no rule, prompt or Claude output for D's patterns was looked at. Only the scanner and
+  `git grep` searches were run, with output kept out of the repo.
+- **Consequence:** `abstraction` has 1 positive in the test set (`gateway`), so recall there rests on one label.
+  `configurability` has none, so its recall can't be measured.
+- **Pending:** the held-out agreement sample (seed 2026) can now be drawn for B's and D's patterns.
+
+---
+
 ## 2026-12-01: cs6510-checkout-microservices @ 241caa7
 
 - **Repo:** `cs6510-checkout-microservices` at `241caa78568f1fb19056b85d318adfd07f8326b0`
