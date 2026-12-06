@@ -58,3 +58,11 @@ targets:
     url: https://github.com/ENate/spring-kafka-microservices-app
     commit: 5b747e44ccc0992556e1e14432957a18514455fd  # 2026-06-18
     role: test
+
+  # Labelled for: externalised-config only (configurability gap; replaces Piggy Metrics, #64).
+  # Modern spring.config.import form, so no guideline ruling is needed. Nobody ran rules on it
+  # before labelling (confirmed by the team, 2026-12-06). Apache 2.0. Latest master commit.
+  - name: spring-cloud-demo
+    url: https://github.com/gonwan/spring-cloud-demo
+    commit: 736c72a9f72e6132478c78127413ecca2486aff6  # 2023-07-04
+    role: test
