@@ -52,7 +52,7 @@
       "unit": "file",
       "pattern": "event-schema-versioning",
       "second_labeller": "D",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     }
