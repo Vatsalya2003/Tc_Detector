@@ -1,0 +1,34 @@
+{
+  "repo": "spring-cloud-demo",
+  "commit": "736c72a9f72e6132478c78127413ecca2486aff6",
+  "seed": 2026,
+  "percent": 20,
+  "rows": [
+    {
+      "label_id": "spring-cloud-demo:gateway-server:-:service:externalised-config",
+      "service": "gateway-server",
+      "file": null,
+      "line_start": null,
+      "line_end": null,
+      "unit": "service",
+      "pattern": "externalised-config",
+      "second_labeller": "B",
+      "second_is_tc": null,
+      "adjudicated_by": null,
+      "final_is_tc": null
+    },
+    {
+      "label_id": "spring-cloud-demo:organization-service:-:service:externalised-config",
+      "service": "organization-service",
+      "file": null,
+      "line_start": null,
+      "line_end": null,
+      "unit": "service",
+      "pattern": "externalised-config",
+      "second_labeller": "B",
+      "second_is_tc": null,
+      "adjudicated_by": null,
+      "final_is_tc": null
+    }
+  ]
+}
