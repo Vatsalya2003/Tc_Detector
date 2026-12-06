@@ -377,6 +377,9 @@ A JPA `@Entity` (line 37) with setters (from line 123). Mutable, and a database 
   `OwnerDetails` still counts by the signals above. Say so in `notes`.
 - A nested builder inside a record (`OwnerDetails` line 42) doesn't change the verdict.
 - Records used only inside one service (not sent over the wire) are not contracts.
+- DTOs exposed only to clients outside the system (gateway request/response bodies, error bodies)
+  are not inter-service contracts and get no label (ruling 2026-12-06, see the change log).
+  The messages the gateway exchanges with other services are labelled where they are defined.
 
 ---
 
@@ -507,3 +510,4 @@ Record every change after a freeze here.
 
 | Date | label_id | Change | Reason | Who |
 |---|---|---|---|---|
+| 2026-12-06 | — (no label changes) | `immutable-data-contracts`: DTOs used only by clients outside the system are not contracts | The course repo's 5 gateway `dto/` files (`AnalyticsDtos`, `ApiError`, `CatalogDtos`, `InventoryDtos`, `TransactionDtos`) are HTTP bodies for the external load client only. "What it is" says objects sent between services; the services' own messages are the 11 `contracts` records, already labelled | Ruled by Abhi (pattern owner) |
