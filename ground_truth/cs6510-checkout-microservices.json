@@ -12,8 +12,8 @@
     "category": "api-stability",
     "is_tc": true,
     "labeller": "A",
-    "second_labeller": null,
-    "second_is_tc": null,
+    "second_labeller": "D",
+    "second_is_tc": true,
     "adjudicated_by": null,
     "notes": "record sent between services over the broker"
   },
@@ -30,8 +30,8 @@
     "category": "api-stability",
     "is_tc": true,
     "labeller": "A",
-    "second_labeller": null,
-    "second_is_tc": null,
+    "second_labeller": "D",
+    "second_is_tc": true,
     "adjudicated_by": null,
     "notes": "record sent between services over the broker; List field, shallowly immutable"
   },
@@ -156,8 +156,8 @@
     "category": "api-stability",
     "is_tc": true,
     "labeller": "A",
-    "second_labeller": null,
-    "second_is_tc": null,
+    "second_labeller": "D",
+    "second_is_tc": true,
     "adjudicated_by": null,
     "notes": "record sent between services over the broker"
   },
@@ -210,8 +210,8 @@
     "category": "abstraction",
     "is_tc": true,
     "labeller": "C",
-    "second_labeller": null,
-    "second_is_tc": null,
+    "second_labeller": "B",
+    "second_is_tc": true,
     "adjudicated_by": null,
     "notes": "src/main/resources/application.properties lines 2-5; controllers forward requests via the broker: this is the single entry point for routing client requests to other services"
   }
