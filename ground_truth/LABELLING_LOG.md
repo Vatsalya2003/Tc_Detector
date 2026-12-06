@@ -8,6 +8,58 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: cs6510-checkout-microservices @ 241caa7 (agreement sample)
+
+- **Sample:** `cs6510-checkout-microservices-agreement.json`, seed 2026, 4 of 12 labels (#66). Second labellers:
+  B for D's `gateway` (1 row), D (Karan) for B's `immutable-data-contracts` (3 rows, #71).
+- **Merged:** all 4 answers copied into `cs6510-checkout-microservices.json` with `agreement merge`.
+  No disagreements, so no tie-break was needed.
+
+| Group | Sampled | Agreed | Agreement | Kappa |
+|---|---|---|---|---|
+| all | 4 | 4 | 1.00 | n/a |
+| `gateway` | 1 | 1 | 1.00 | n/a |
+| `immutable-data-contracts` | 3 | 3 | 1.00 | n/a |
+
+- **Kappa is n/a:** every primary and second answer is `true`, so kappa can't be computed (GUIDELINES.md,
+  "Agreement sample"). Report the agreement.
+- **The `gateway` row isn't blind:** B had seen C's `gateway` label while reviewing #61, before answering it.
+  B checked it against the code (`gateway` `application.properties` lines 4-9: the only port; its controllers
+  forward to the services) and answered `true`. Without that row: 3 of 3 agree, all D's blind answers.
+
+---
+
+## 2026-12-06: spring-cloud-demo @ 736c72a
+
+- **Repo:** `spring-cloud-demo` at `736c72a9f72e6132478c78127413ecca2486aff6`, an added held-out repo
+  (`role: test`) for the configurability gap. It replaces Piggy Metrics (#64, closed: our rules had
+  been run on it before it was picked). Nobody ran our rules on this repo before labelling.
+- **Scope: `externalised-config` only.** This repo was labelled for no other pattern, so it is scored
+  only on `externalised-config` (`score.py --pattern externalised-config`).
+- **Who:** Neil, primary labeller for Karan's patterns (`labeller: "C"` in the label file), labelling from
+  GUIDELINES.md only. Done before looking at any rule, prompt or Claude output for this repo.
+- **Services:** all 8 found by the scanner: `authentication-service-legacy`, `authentication-service-next`,
+  `config-server`, `eureka-server`, `gateway-server`, `license-service`, `organization-service`,
+  `zipkin-server`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `externalised-config` | 6 | `authentication-service-legacy`, `authentication-service-next`, `gateway-server`, `license-service`, `organization-service`, `zipkin-server`. Each loads its config from the config server when deployed: its `src/main/docker/run.sh` starts the app with `-Dspring.config.import=optional:configserver:$CONFIG_SERVER_URI`, and its Dockerfile runs that script (`CMD ./run.sh`). This is the guideline's signal, set as a JVM property at container start instead of in YAML. |
+
+- **Near-misses skipped:**
+  - Every `application.yml` has the same import commented out (`#  import: optional:configserver:http://dummy-configserver/`),
+    so a service run locally without Docker uses only its local config. The labels follow the deployed setup.
+  - `config-server` serves config to the others, but its own config is its local `application.yml`,
+    the guideline's negative example.
+  - `eureka-server` imports no config anywhere.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at. Only the scanner and
+  `git grep` searches were run, with output kept out of the repo.
+- **Consequence:** `configurability` has positives in the test set (6, all `externalised-config`).
+  `feature-flags` still has none: no candidate repo had a real app feature flag, only framework switches.
+- **Pending:** agreement sample (seed 2026): Abhi is the second labeller for Karan's patterns.
+
+---
+
 ## 2026-12-06: spring-kafka-microservices-app @ 5b747e4 (structured-logging, labeller D)
 
 - **Repo:** `spring-kafka-microservices-app` at `5b747e44ccc0992556e1e14432957a18514455fd`, an added
