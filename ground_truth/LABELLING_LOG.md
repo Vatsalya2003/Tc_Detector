@@ -8,6 +8,28 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: distributed-transactions-kafka @ eac0785 (distributed-tracing, labeller D)
+
+- **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`, an added
+  held-out repo (`role: test`).
+- **Who:** labeller D (Karan), primary labeller for Person A's patterns, here `distributed-tracing` only,
+  from GUIDELINES.md only. Done before looking at any rule, prompt or Claude output for this repo.
+- **Scope:** `distributed-tracing` over all 4 modules found by the scanner: `common-lib`, `order-service`,
+  `payment-service`, `stock-service`.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `distributed-tracing` | 3 | `order-service`, `payment-service`, `stock-service`: each declares `spring-boot-starter-zipkin` and `spring-boot-micrometer-tracing-opentelemetry` (`build.gradle` lines 12-13) and enables `management.tracing` with a Zipkin endpoint in `application.yml`. `order-service` also creates manual spans with `Tracer` (`OrderGeneratorService.java` lines 63-67). Payment and stock enable observation on their Kafka listener factory and template. |
+
+- **No label:** `common-lib`, a shared library (Avro and Lombok only), with no tracing dependency, config or code.
+- **Outside any service (evidence only, can't be labelled):** the Zipkin server in `k8s/zipkin/zipkin.yml` and
+  `kraft-kafka-schema-registry-ui.yml`, and `MANAGEMENT_ZIPKIN_TRACING_ENDPOINT` in `k8s/app/*-v1.yml`.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at. Only the scanner, `git grep`
+  and file reads were used, with output kept out of the repo.
+- **Pending:** the agreement sample (seed 2026); C is second labeller for A's patterns.
+
+---
+
 ## 2026-12-06: spring-kafka-microservices-app @ 5b747e4
 
 - **Repo:** `spring-kafka-microservices-app` at `5b747e44ccc0992556e1e14432957a18514455fd`, an added
