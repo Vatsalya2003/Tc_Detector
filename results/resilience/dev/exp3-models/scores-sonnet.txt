@@ -1,0 +1,28 @@
+# Resilience Experiment 3: claude-haiku-5-5 vs claude-sonnet-5-5, stage3-resilience-v2 (frozen), effort medium, --no-fallbacks, 2026-12-05
+# Haiku verdicts copied from ../exp1-rules-vs-claude/. Verdict agreement: 22/22 (9 PetClinic, 3 fixture, 10 negatives).
+
+## PetClinic: rules + haiku
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+## saga fixture: rules + haiku
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+## negatives accepted: 0 / 10
+
+## PetClinic: rules + sonnet
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+## saga fixture: rules + sonnet
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+## negatives accepted: 0 / 10

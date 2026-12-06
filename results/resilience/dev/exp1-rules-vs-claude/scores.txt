@@ -1,0 +1,47 @@
+# Resilience Experiment 1: rules only vs rules + Claude (stage3-resilience-v2, frozen)
+# claude-haiku-5-5, effort medium, --no-fallbacks, 2026-12-05. All 22 calls were response-cache hits
+# of the v1-vs-v2 run (../prompts-v1-vs-v2/): $0 here.
+
+## PetClinic: rules only
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+health-checks                   5     5     0          5      5       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           9     9     0          9      9       1.00    1.00
+
+## PetClinic: rules + Claude
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+health-checks                   5     5     0          5      5       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           9     9     0          9      9       1.00    1.00
+
+## saga fixture (owner-written labels): rules only
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+## saga fixture: rules + Claude
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+## Hand-made negatives (10): accepted 0 / 10
