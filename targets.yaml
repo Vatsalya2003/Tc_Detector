@@ -39,3 +39,22 @@ targets:
     commit: "241caa78568f1fb19056b85d318adfd07f8326b0"  # 2026-11-03 UTC
     path: week6-events
     role: test
+
+  # Extra held-out repos (agreed 2026-12-06): the course repo has positives for only 2 of 12
+  # patterns. Each repo below is labelled ONLY for the patterns listed, and scored only on
+  # those (score.py --pattern); see LABELLING_LOG.md. Never run rules on them before labelling.
+  # No licence file in either repo: cloned and read for evaluation only, never redistributed.
+
+  # Labelled for: saga, event-schema-versioning, distributed-tracing, health-checks.
+  # 3 services (order, payment, stock) over Kafka with Avro + Schema Registry. Latest main commit.
+  - name: distributed-transactions-kafka
+    url: https://github.com/ashutoshsahoo/distributed-transactions-kafka
+    commit: eac0785df5cc99122360fd45f7cd7b99581ac45b  # 2026-09-02
+    role: test
+
+  # Labelled for: structured-logging, circuit-breaker-retry. 7 small Spring services.
+  # Latest main commit.
+  - name: spring-kafka-microservices-app
+    url: https://github.com/ENate/spring-kafka-microservices-app
+    commit: 5b747e44ccc0992556e1e14432957a18514455fd  # 2026-06-18
+    role: test
