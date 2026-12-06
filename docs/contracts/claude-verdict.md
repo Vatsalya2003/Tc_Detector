@@ -1,8 +1,8 @@
-# Claude verdict format (draft for approval, Nov 11)
+# Claude verdict format
 
-Owner: Neil (C). Produced by `tc_detector.llm`, one verdict per candidate.
-Freezes with the candidate and label formats on **Wed Nov 11**; after that,
-changing a field needs agreement from all four.
+Owner: Neil. Produced by `tc_detector.llm`, one verdict per candidate.
+Frozen with the candidate and label formats on **Wed Nov 11**: changing a field
+needs agreement from all four.
 
 ## Example
 
@@ -51,7 +51,9 @@ changing a field needs agreement from all four.
 | `cost_usd` | float | Dollars spent **on this run** (0 on a cache hit) |
 | `cache_hit` | bool | `true` = answer came from our local response cache, no API call was made |
 
-### Proposed additions (please approve or strike)
+### Additional fields (part of the frozen format)
+
+Every verdict file has these too.
 
 | Field | Type | Why we need it |
 |---|---|---|
@@ -81,10 +83,10 @@ MADR export (stretch) is a template over these fields.
 - The wrapper validates every candidate with `Candidate.from_dict()` before calling
   Claude, so a malformed candidate fails fast and costs nothing.
 
-## Open questions for the team
+## Decisions
 
 Pattern slugs and the `repo` value are settled in `ground_truth/GUIDELINES.md`.
 
-1. Default model `claude-sonnet-5-5` (current Sonnet; the spec's `claude-sonnet-4-6`
-   is the previous generation and costs more) and `claude-haiku-5-5` as the
-   "smaller" model for Experiment 3?
+- **Models:** `tc-attribute` defaults to `claude-sonnet-5-5` (`DEFAULT_MODEL` in
+  `llm/wrapper.py`); `claude-haiku-5-5` is the smaller model compared in Experiment 3 and
+  the default for `tc-find`. The held-out run uses Sonnet for every category (#49).
