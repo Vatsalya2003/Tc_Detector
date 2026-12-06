@@ -25,9 +25,8 @@ Nothing in this section touches the held-out repo.
 - [ ] observability: `tc-rules-observability`, all three rules (done: #39)
 - [ ] contracts: the three rules. #44 (scanner refactor) is optional: on PetClinic its output is
       byte-for-byte the same, and on `week6-events` it reads the same files.
-- [ ] resilience: `tc-rules-resilience`: `circuit-breaker-retry` and `health-checks` (#52).
-      `saga` has no rule until #53 merges. The course repo has 0 saga labels, so without the rule
-      there is simply no saga candidate, and with it every saga candidate is a false positive.
+- [ ] resilience: `tc-rules-resilience`: `circuit-breaker-retry`, `health-checks` (#52) and
+      `saga` (#53). The course repo has 0 saga labels, so every saga candidate is a false positive.
 
 **Prompts** (`src/tc_detector/llm/prompts.py` on `main`)
 
@@ -36,16 +35,16 @@ Nothing in this section touches the held-out repo.
 | abstraction | `stage3-abstraction-v2` | yes |
 | observability | `stage3-observability-v2` | yes (#40) |
 | contracts | `stage3-contracts-v2` | yes (#46) |
-| resilience | *none yet: `stage3-v1`, unless Neil freezes one first* | — |
+| resilience | `stage3-resilience-v2` | yes (#55; frozen by Experiment 1, `docs/prompt-log.md`) |
 
 **Team decisions**
 - [ ] Model for the Claude step (#49). The options are Haiku for every category, Sonnet for every
       category, or Haiku with Sonnet for contracts only. Neil voted for Sonnet everywhere. Fill
       `MODEL` in section 2 with the answer.
-- [ ] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
+- [x] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
       inputs match what every dev comparison measured (agreed on #48). It merged early, on
-      2026-12-04: with it, `tc-attribute --repo` adds role, consumers and git history to every
-      prompt. Revert it first, or record the team's decision to keep it (proposed on #48).
+      2026-12-04, and was reverted before the run (Neil agreed on #48). Check: `grep -c service_facts
+      src/tc_detector/llm/context.py` prints 0.
 - [x] #43 (`score.py --category`) merged. Without it, every score below would count other
       owners' labels as missed.
 
@@ -61,6 +60,18 @@ Resilience came out 1.00 / 0.44: `circuit-breaker-retry` was 4/4, and `health-ch
 because it had no rule yet. An empty candidates file goes through `tc-attribute` without error.
 Re-run for resilience on 2026-12-04, after #52: 9 candidates, 1.00 / 1.00 (`circuit-breaker-retry`
 4/4, `health-checks` 5/5).
+
+**Rehearsed again on 2026-12-05** on `main` at `1a1044d` (after #53, #55, #56 and the #48 revert
+in #57), same set-up. The rules gave 8 / 8 / 17 / 9 candidates, 42 in total against 42 labels, and
+every area came out 1.00 / 1.00. `saga` runs inside `tc-rules-resilience` and gives 0 on PetClinic.
+Also checked:
+- The step-3 resilience line, `--held-out` included, exits 0 on a dev target too.
+- Every prompt version in section 4 exists in `prompts.py`, as do `stage3-resilience-v1` and `-v2`.
+- Every flag sections 4 and 6 pass to `tc-attribute` and `eval.report` exists.
+- The #48 check in section 1 prints 0.
+
+An empty candidates file writes an empty verdicts file and no cost log. That is fine unless every
+area has 0 candidates; the contracts rules alone should rule that out on the course repo.
 
 ## 2. Set up (bash, from the repo root)
 
@@ -113,7 +124,7 @@ confirmed() {  # confirmed <area>: keep the candidates Claude said yes to
 attr abstraction   stage3-abstraction-v2   && confirmed abstraction
 attr observability stage3-observability-v2 && confirmed observability
 attr contracts     stage3-contracts-v2     && confirmed contracts
-attr resilience    stage3-v1               && confirmed resilience   # or Neil's frozen prompt
+attr resilience    stage3-resilience-v2    && confirmed resilience
 ```
 
 An area with 0 candidates writes empty files and costs nothing.

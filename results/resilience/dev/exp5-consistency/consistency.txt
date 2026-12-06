@@ -1,0 +1,12 @@
+petclinic: 9 candidates x 5 = 45 answers; is_tc flipped on 0; category changed on 0; confidence moved on 2; errors 0
+  api-gateway: yes 5/5, confidence [4, 4, 4, 4, 3]
+  visits-service: yes 5/5, confidence [4, 4, 3, 4, 4]
+  confirmed on all 5 repeats: 9/9
+saga-fixture: 3 candidates x 5 = 15 answers; is_tc flipped on 0; category changed on 0; confidence moved on 1; errors 0
+  orders-service: yes 5/5, confidence [4, 3, 3, 3, 4]
+  confirmed on all 5 repeats: 3/3
+negatives: 10 candidates x 5 = 50 answers; is_tc flipped on 0; category changed on 0; confidence moved on 2; errors 0
+  api-gateway/VetsLookup.java:20-24: yes 0/5, confidence [5, 5, 4, 5, 4]
+  warehouse-service: yes 0/5, confidence [4, 3, 3, 3, 3]
+  rejected on all 5 repeats: 10/10
+cost: 110 calls, 88 API (repeat 0 served from the Experiment 1 cache), $0.01871
