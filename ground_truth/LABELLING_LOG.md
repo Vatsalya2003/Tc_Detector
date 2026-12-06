@@ -12,7 +12,7 @@ Newest entries first.
 
 - **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`
   (`github.com/ashutoshsahoo/distributed-transactions-kafka`), a held-out test repo.
-  It isn't in `targets.yaml` yet: the pin is pending (owner D).
+  Pinned in `targets.yaml` on `main` since #62 (`role: test`).
 - **Who:** labeller A (Vatsalya), primary labeller for Person B's patterns, here `event-schema-versioning`
   only, labelling from GUIDELINES.md only. Done before looking at any rule or Claude output.
 - **Scope:** `event-schema-versioning` only, over all 4 services found by the scanner: `common-lib`,
@@ -32,7 +32,6 @@ Newest entries first.
 - **No rule run:** no rule, candidate or Claude output for this repo was looked at.
   Only the scanner was run, with output kept out of the repo.
 - **Pending:**
-  - **Pin:** add the repo to `targets.yaml` (`role: test`) at `eac0785`.
   - **Second labeller:** D (Karan) for B's patterns. Draw the agreement sample (seed 2026) once these are frozen;
     D answers it without opening the label file first.
   - **Same file on another branch:** `origin/abhi/added-test-labels-c` also creates
