@@ -131,8 +131,8 @@
       "pattern": "immutable-data-contracts",
       "second_labeller": "D",
       "second_is_tc": false,
-      "adjudicated_by": null,
-      "final_is_tc": null
+      "adjudicated_by": "C",
+      "final_is_tc": true
     },
     {
       "label_id": "spring-petclinic-microservices:genai-service:src/main/java/org/springframework/samples/petclinic/genai/dto/VisitDetails.java:file:immutable-data-contracts",
@@ -144,8 +144,8 @@
       "pattern": "immutable-data-contracts",
       "second_labeller": "D",
       "second_is_tc": false,
-      "adjudicated_by": null,
-      "final_is_tc": null
+      "adjudicated_by": "C",
+      "final_is_tc": false
     }
   ]
 }
