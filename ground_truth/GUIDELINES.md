@@ -509,4 +509,4 @@ Record every change after a freeze here.
 
 | Date | label_id | Change | Reason | Who |
 |---|---|---|---|---|
-| 2026-12-06 | — (no existing label changes) | `externalised-config`: `spring.cloud.config.uri` in `bootstrap.yml` counts like `spring.config.import` of `configserver:` | Piggy Metrics (added held-out repo) uses the pre-2020 Spring Cloud form; "What it is" already covers it. No other target has a `bootstrap.yml` with it, so no existing label is affected | Ruled by D (Karan, pattern owner); recorded by C |
+| 2026-12-06 | — (no existing label changes) | `externalised-config`: `spring.cloud.config.uri` in `bootstrap.yml` counts like `spring.config.import` of `configserver:` | Piggy Metrics (added held-out repo) uses the pre-2020 Spring Cloud form; "What it is" already covers it. No other target has a `bootstrap.yml` with it, so no existing label is affected | Ruled by Karan (pattern owner); recorded by Neil |

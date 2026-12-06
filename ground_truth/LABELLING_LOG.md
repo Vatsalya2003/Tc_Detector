@@ -14,8 +14,8 @@ Newest entries first.
   (`role: test`) for the configurability gap.
 - **Scope: `externalised-config` only.** This repo was labelled for no other pattern, so it is scored
   only on `externalised-config` (`score.py --pattern externalised-config`).
-- **Who:** labeller C (Neil), primary labeller for Person D's patterns, labelling from GUIDELINES.md only.
-  Done before looking at any rule, prompt or Claude output for this repo.
+- **Who:** Neil, primary labeller for Karan's patterns (`labeller: "C"` in the label file), labelling from
+  GUIDELINES.md only. Done before looking at any rule, prompt or Claude output for this repo.
 - **Services:** all 9 found by the scanner: `account-service`, `auth-service`, `config`, `gateway`,
   `monitoring`, `notification-service`, `registry`, `statistics-service`, `turbine-stream-service`.
 
@@ -29,7 +29,7 @@ Newest entries first.
   `git grep` searches were run, with output kept out of the repo.
 - **Consequence:** `configurability` now has positives in the test set (8, all `externalised-config`).
   `feature-flags` still has none in any test repo.
-- **Pending:** agreement sample (seed 2026): second labeller for D's patterns is B (Abhi).
+- **Pending:** agreement sample (seed 2026): Abhi is the second labeller for Karan's patterns.
 
 ---
 
