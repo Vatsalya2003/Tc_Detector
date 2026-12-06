@@ -2,7 +2,8 @@
 
 The name is `spring.application.name` from the service's config, or else the folder
 name minus the prefix all service folders share (`spring-petclinic-config-server`
-becomes `config-server`). Every rule area now gets its service names from the scanner,
+becomes `config-server`). Services that share one `spring.application.name` get their
+folder names too. Every rule area now gets its service names from the scanner,
 and this is the method the labels in ground_truth/ already use.
 """
 
@@ -95,13 +96,17 @@ def common_dash_prefix(names: list[str]) -> str:
 def name_services(root: Path, roots: list[str]) -> list[tuple[str, str, str]]:
     """(root, name, name_source) for every service folder.
 
-    Raises ValueError if two services get the same name: their candidate ids would clash.
+    If two or more services set the same `spring.application.name` (a copy-pasted config,
+    as in ecommerce-app), each of them is named after its folder instead.
+    Raises ValueError if two services still get the same name: their candidate ids would clash.
     """
     folders = [(root / r).resolve().name for r in roots]  # "." is named after the root itself
     prefix = common_dash_prefix(folders)
+    config_names = [app_name(root / rel) for rel in roots]
+    shared = {n for n in config_names if n and config_names.count(n) > 1}
     named = []
-    for rel, folder in zip(roots, folders, strict=True):
-        if name := app_name(root / rel):
+    for rel, folder, name in zip(roots, folders, config_names, strict=True):
+        if name and name not in shared:
             named.append((rel, name, FROM_CONFIG))
         else:
             named.append((rel, folder.removeprefix(prefix), FROM_FOLDER))
