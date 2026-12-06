@@ -8,6 +8,20 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: spring-cloud-demo @ 736c72a (agreement sample)
+
+- **Sample:** `spring-cloud-demo-agreement.json`, seed 2026, 2 of 6 `externalised-config` labels (#84).
+  Second labeller: B, for D's pattern, answered and committed before opening `spring-cloud-demo.json`.
+- **Merged:** both answers copied into `spring-cloud-demo.json` with `agreement merge`. 2 of 2 agree
+  (`gateway-server`, `organization-service`), kappa n/a (every answer `true`). No tie-break needed.
+- **Why B said true:** each service's `src/main/docker/run.sh` (lines 29-30) starts it with
+  `spring.cloud.config.enabled=true` and `spring.config.import=optional:configserver:...`, and
+  `config-server` serves `config/<service>/`. `application.yml` turns config off and comments the import
+  out, for local runs only.
+- **Held-out agreement, all repos:** course repo 4/4, Kafka repos 6/6, `spring-cloud-demo` 2/2: 12 of 12.
+
+---
+
 ## 2026-12-06: cs6510-checkout-microservices @ 241caa7 (agreement sample)
 
 - **Sample:** `cs6510-checkout-microservices-agreement.json`, seed 2026, 4 of 12 labels (#66). Second labellers:
