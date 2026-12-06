@@ -48,9 +48,9 @@ Nothing in this section touches the held-out repo.
 | resilience | `stage3-resilience-v2` | yes (#55; frozen by Experiment 1, `docs/prompt-log.md`) |
 
 **Team decisions**
-- [ ] Model for the Claude step (#49). The options are Haiku for every category, Sonnet for every
-      category, or Haiku with Sonnet for contracts only. Neil voted for Sonnet everywhere. Fill
-      `MODEL` in section 2 with the answer.
+- [x] Model for the Claude step (#49): **Sonnet for every category**, 3–1 (Neil, Vatsalya, Abhi;
+      Karan voted Haiku). The models agreed on every verdict for abstraction, observability and
+      resilience, but on contracts Haiku drops 3 of 17 true DTOs. `MODEL` in section 2 is set.
 - [x] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
       inputs match what every dev comparison measured (agreed on #48). It merged early, on
       2026-12-04, and was reverted before the run (Neil agreed on #48). Check: `grep -c service_facts
@@ -93,7 +93,7 @@ SHA=241caa78568f1fb19056b85d318adfd07f8326b0
 REPO=targets/$NAME/week6-events                   # the targets.yaml `path:`
 LABELS=ground_truth/$NAME.json
 OUT=results/heldout
-MODEL=claude-sonnet-5-5                           # DECIDE on #49 before running
+MODEL=claude-sonnet-5-5                           # decided on #49
 test "$(git -C targets/$NAME rev-parse HEAD)" = "$SHA" || { echo "wrong commit"; exit 1; }
 uv run python -c "from tc_detector.contracts.label import load_labels; print(len(load_labels('$LABELS')), 'labels')"
 mkdir -p $OUT/candidates $OUT/claude
