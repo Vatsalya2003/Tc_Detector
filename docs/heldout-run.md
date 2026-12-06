@@ -61,6 +61,18 @@ because it had no rule yet. An empty candidates file goes through `tc-attribute`
 Re-run for resilience on 2026-12-04, after #52: 9 candidates, 1.00 / 1.00 (`circuit-breaker-retry`
 4/4, `health-checks` 5/5).
 
+**Rehearsed again on 2026-12-05** on `main` at `1a1044d` (after #53, #55, #56 and the #48 revert
+in #57), same set-up. The rules gave 8 / 8 / 17 / 9 candidates, 42 in total against 42 labels, and
+every area came out 1.00 / 1.00. `saga` runs inside `tc-rules-resilience` and gives 0 on PetClinic.
+Also checked:
+- The step-3 resilience line, `--held-out` included, exits 0 on a dev target too.
+- Every prompt version in section 4 exists in `prompts.py`, as do `stage3-resilience-v1` and `-v2`.
+- Every flag sections 4 and 6 pass to `tc-attribute` and `eval.report` exists.
+- The #48 check in section 1 prints 0.
+
+An empty candidates file writes an empty verdicts file and no cost log. That is fine unless every
+area has 0 candidates; the contracts rules alone should rule that out on the course repo.
+
 ## 2. Set up (bash, from the repo root)
 
 ```bash
