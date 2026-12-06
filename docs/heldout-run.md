@@ -25,9 +25,8 @@ Nothing in this section touches the held-out repo.
 - [ ] observability: `tc-rules-observability`, all three rules (done: #39)
 - [ ] contracts: the three rules. #44 (scanner refactor) is optional: on PetClinic its output is
       byte-for-byte the same, and on `week6-events` it reads the same files.
-- [ ] resilience: `tc-rules-resilience`: `circuit-breaker-retry` and `health-checks` (#52).
-      `saga` has no rule until #53 merges. The course repo has 0 saga labels, so without the rule
-      there is simply no saga candidate, and with it every saga candidate is a false positive.
+- [ ] resilience: `tc-rules-resilience`: `circuit-breaker-retry`, `health-checks` (#52) and
+      `saga` (#53). The course repo has 0 saga labels, so every saga candidate is a false positive.
 
 **Prompts** (`src/tc_detector/llm/prompts.py` on `main`)
 
@@ -42,10 +41,10 @@ Nothing in this section touches the held-out repo.
 - [ ] Model for the Claude step (#49). The options are Haiku for every category, Sonnet for every
       category, or Haiku with Sonnet for contracts only. Neil voted for Sonnet everywhere. Fill
       `MODEL` in section 2 with the answer.
-- [ ] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
+- [x] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
       inputs match what every dev comparison measured (agreed on #48). It merged early, on
-      2026-12-04: with it, `tc-attribute --repo` adds role, consumers and git history to every
-      prompt. Revert it first, or record the team's decision to keep it (proposed on #48).
+      2026-12-04, and was reverted before the run (Neil agreed on #48). Check: `grep -c service_facts
+      src/tc_detector/llm/context.py` prints 0.
 - [x] #43 (`score.py --category`) merged. Without it, every score below would count other
       owners' labels as missed.
 
