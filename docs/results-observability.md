@@ -7,7 +7,8 @@ scored once, after the Dec 1 freeze.
 
 Claude prompt: `stage3-observability-v2`, frozen after the v1/v2 comparison in
 `docs/prompt-log.md`. Raw outputs: `results/observability/dev/`.
-Total cost of everything below, the prompt comparison included: **$0.06**.
+Total cost of everything below, the prompt comparison included: **$0.08** ($0.06 on
+2026-12-01, plus $0.02 for Experiment 2 on 2026-12-04).
 
 ## In one paragraph
 
@@ -17,8 +18,10 @@ Claude changed nothing on this data. It also turned down all 6 hand-made wrong c
 such as the Prometheus registry or the `TimedAspect` bean. The small and mid-size models
 gave the same answers, and the small one was about 18 times cheaper. Running the same input
 again cost nothing, because of the response cache. Asking the same question five times
-always gave the same yes/no answer. These numbers look perfect, but they are
-**optimistic**; the gaps below explain why.
+always gave the same yes/no answer. Sending every file to Claude instead of running the
+rules first (Experiment 2) found the same instances but added 2 false positives, at about
+13 times the cost. These numbers look good, but they are **optimistic**; the gaps below
+explain why.
 
 ## What we found
 
@@ -29,14 +32,10 @@ labels. Claude confirmed all 8 candidates, so it removed nothing. On the 6 wrong
 it said no every time, citing the guideline's reason, so it would catch those mistakes if
 a rule made them.
 
-**2. Everything to Claude vs. rules first.** Not run: **blocked on wrapper input path**.
-The wrapper only accepts rule candidates, so it can't be sent "every service" or "every
-file". Even with such a path, the 2000-character snippet limit would cut short all 8
-services and 15 of the 53 Java files, and Claude's verdict has no line fields, so
-`custom-metrics` (matched by line range) couldn't be scored. Estimate for PetClinic: 128
-calls (8 services, plus 67 files for `structured-logging`, plus 53 Java files for
-`custom-metrics`), about **$0.022 on Haiku or $0.40 on Sonnet**, compared with 8 calls
-after the rules.
+**2. Everything to Claude vs. rules first.** On 2026-12-01 this was blocked: the wrapper
+only accepted rule candidates. `tc-find` (#50) added the input path, and it was run on
+2026-12-04: same recall, lower precision, about 13 times the cost. See
+[Experiment 2](#experiment-2-everything-to-claude-2026-12-04) below.
 
 **3. Small vs. mid-size model** (`claude-haiku-5-5` vs `claude-sonnet-5-5`). Both
 confirmed 8/8, rejected 6/6, and agreed on every verdict and category. Sonnet's confidence
@@ -51,6 +50,58 @@ Sonnet. The Batch API wasn't tried: the wrapper has no way to use it.
 **5. Consistency.** Haiku answered each of the 14 candidates 5 times (70 answers). The
 yes/no answer never changed, for any pattern. Confidence moved by one point on 4
 candidates, and the category was always `observability`.
+
+## Experiment 2: everything to Claude (2026-12-04)
+
+`tc-find` (#50, prompt `find-v1`) sent every one of PetClinic's 75 scanned files (build,
+config, logging and main Java files in the 8 services) to `claude-haiku-5-5`, once per
+pattern (`--group per-pattern`, `--no-fallbacks`, cache on), with no rules first. Scored
+with `eval.score --pattern` against `ground_truth/petclinic.json`. Raw outputs:
+`results/observability/dev/exp2-everything/`.
+
+| Arm | group | candidates | TP | FP | TC labels | found | precision | recall |
+|---|---|---|---|---|---|---|---|---|
+| rules only | custom-metrics | 3 | 3 | 0 | 3 | 3 | 1.00 | 1.00 |
+| rules only | distributed-tracing | 5 | 5 | 0 | 5 | 5 | 1.00 | 1.00 |
+| Haiku per-pattern | custom-metrics | 5 | 3 | 2 | 3 | 3 | **0.60** | 1.00 |
+| Haiku per-pattern | distributed-tracing | 5 | 5 | 0 | 5 | 5 | 1.00 | 1.00 |
+
+`structured-logging` has 0 labels and 0 candidates in both arms (75 calls, no findings),
+so it isn't in the table. Rules + Claude (Experiment 1) scores the same as rules only:
+Claude confirmed all 8.
+
+| | Rules only | Rules + Claude (Exp. 1) | Everything to Claude (Exp. 2) |
+|---|---|---|---|
+| Claude calls | 0 | 8 | 225 |
+| Cost | $0 | $0.0016 | $0.0208 |
+| Precision / recall, tracing + metrics | 1.00 / 1.00 (8/8) | 1.00 / 1.00 (8/8) | 0.80 / 1.00 (8/10) |
+
+- **False positives (2):** `MetricConfig.java` lines 13-21 in customers-service and in
+  visits-service, the `commonTags` customizer and the `TimedAspect` bean. GUIDELINES.md says
+  neither counts. Claude gave both confidence 2, and its own evidence says the file defines
+  no metric. `find-v1` sends only each pattern's "What it is" line, without the guideline's
+  exclusions; the frozen Stage 3 prompt, which has them, rejected the same lines (two of the
+  hand-made negatives).
+- **Misses:** none. All 3 `@Timed` lines and all 5 tracing services were found.
+- **Some tracing evidence is weak.** Of 8 tracing findings, 5 are the
+  `spring-boot-starter-zipkin` pom entries (confidence 4-5) and 3 are guesses about
+  `WebClient.Builder` (confidence 1-2) in api-gateway and genai-service. Tracing is matched
+  per service, so the guesses merged into candidates that were already right and cost
+  nothing here; matched by line they would be 3 more false positives.
+- **Cost:** $0.0208 for 225 calls ($0.00009 per call; answers averaged 73 output tokens),
+  about 13 times the rules + Claude arm and 28 times as many calls. The dry run estimated
+  $0.095: real answers were shorter than its 600-token guess, and each file was read from
+  the prompt cache for its second and third pattern.
+- **Confidence cut-off, a hint only** (chosen after seeing these results, not applied):
+  keeping findings with confidence 3 or more gives 8/8 (1.00 / 1.00); 4 or more also drops
+  two real `@Timed` finds (6/6, recall 0.75).
+- **The two arms saw different context (#48).** Experiment 1's Stage 3 prompts ran on
+  2026-12-01, before #48 filled in role, consumers and git history, so those were "unknown"
+  there. `find-v1` doesn't use that context at all (#48 changed only the Stage 3 path), so
+  the arms differ in context as well as in input.
+
+On this data the rules prefilter wins: the same recall, no false positives, and about a
+thirteenth of the cost.
 
 ## Known gaps
 
@@ -70,5 +121,6 @@ candidates, and the category was always `observability`.
 - **Dev numbers are optimistic.** The rules, the prompt and the labels all follow the same
   guideline; PetClinic has few instances (5 tracing services, 3 timers); and every real
   candidate was a true positive.
-- **The code isn't on `main` yet.** These results come from the unmerged branches
-  `vatsalya/s2-custom-metrics` (the rule) and `vatsalya/s2-observability-prompt` (the prompt).
+- **The Dec 1 runs used branch code.** Experiments 1 and 3-5 ran from the branches
+  `vatsalya/s2-custom-metrics` (the rule) and `vatsalya/s2-observability-prompt` (the
+  prompt) before they merged as #39 and #40; both are on `main` now.
