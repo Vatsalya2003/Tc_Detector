@@ -1,12 +1,12 @@
 ## rules + Claude (sonnet, stage3-contracts-v2) (PetClinic; labels: api-stability + modularity only)
 Overall
 group  candidates    TP    FP  TC labels  found  precision  recall
-all            17    17     0         17     17       1.00    1.00
+all            17    16     1         16     16       0.94    1.00
 
 By pattern
 group                     candidates    TP    FP  TC labels  found  precision  recall
-immutable-data-contracts          17    17     0         17     17       1.00    1.00
+immutable-data-contracts          17    16     1         16     16       0.94    1.00
 
 By category
 group          candidates    TP    FP  TC labels  found  precision  recall
-api-stability          17    17     0         17     17       1.00    1.00
+api-stability          17    16     1         16     16       0.94    1.00

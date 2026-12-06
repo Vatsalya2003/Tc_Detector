@@ -50,7 +50,7 @@ Nothing in this section touches the held-out repo.
 **Team decisions**
 - [x] Model for the Claude step (#49): **Sonnet for every category**, 3–1 (Neil, Vatsalya, Abhi;
       Karan voted Haiku). The models agreed on every verdict for abstraction, observability and
-      resilience, but on contracts Haiku drops 3 of 17 true DTOs. `MODEL` in section 2 is set.
+      resilience, but on contracts Haiku drops 3 of 16 true DTOs. `MODEL` in section 2 is set.
 - [x] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
       inputs match what every dev comparison measured (agreed on #48). It merged early, on
       2026-12-04, and was reverted before the run (Neil agreed on #48). Check: `grep -c service_facts

@@ -6,6 +6,10 @@ and `--no-fallbacks`. Inputs: `../candidates/` (17 real `immutable-data-contract
 
 ## Result
 
+**Re-scored 2026-12-06:** after the #77 tie-break, genai-service `VisitDetails` is not credit, so there
+are 16 labels. v1: 12 real confirmed, precision 0.86, recall 0.75. v2: 13, precision 0.93, recall
+0.81. v2 still wins the freeze rule. The table below is the 2026-12-01 result on 17.
+
 Scored against the 17 `immutable-data-contracts` labels in `ground_truth/petclinic.json`.
 Precision also counts the 8 negatives as candidates.
 

@@ -9,6 +9,30 @@ Claude prompt: `stage3-contracts-v2`, frozen after the v1/v2 comparison in `docs
 (`results/contracts/dev/prompts-v1-vs-v2/`). Raw outputs: `results/contracts/dev/`. Total cost of
 everything below, including the prompt comparison: **$0.15**.
 
+## Re-scored on 16 labels (2026-12-06)
+
+The PetClinic agreement tie-break (#77) changed one label: genai-service `dto/VisitDetails.java` is now
+`is_tc: false`, because no code path sends it between services. `immutable-data-contracts` has **16**
+positives, not 17. Every arm had accepted that file, so it now counts as a false positive everywhere.
+The score files in `results/contracts/dev/` are re-scored on the new labels, at $0 (no new Claude calls).
+The sections below are the 2026-12-01 write-up and still say 17.
+
+| Arm | Was (17 labels) P / R | Now (16 labels) P / R |
+|---|---|---|
+| Rules only | 1.00 / 1.00 | **0.94 / 1.00** (16 of 17 candidates right) |
+| Rules + Claude (Haiku, v2) | 1.00 / 0.82 | **0.93 / 0.81** (13 of 16 found) |
+| Rules + Claude (Sonnet, v2) | 1.00 / 1.00 | **0.94 / 1.00** |
+| Everything to Claude (Haiku, find-v1) | 0.94 / 1.00 | **0.89 / 1.00** |
+| Rules + Claude (Haiku, v1), prompt comparison | 0.93 / 0.76 | 0.86 / 0.75 (12 of 16 found; also accepted 1 negative) |
+
+- **The conclusions don't change.** Haiku still drops the same 3 real DTOs (`PetRequest`, `PetclinicTools`,
+  `Vet`) that Sonnet keeps, which is why #49 chose Sonnet for every category. v2 still beats v1 under the
+  freeze rule (13 real confirmed vs 12).
+- **Neither model rejected `VisitDetails`,** although v2's guidance says records used only inside one
+  service are not credit. Its snippet doesn't show that nothing sends it.
+- **Consistency:** the 3 candidates whose answer changed across 5 repeats are all still real, so it's
+  3 of 16. A majority of 5 answers confirms 14 of 16, plus `VisitDetails`.
+
 ## In one paragraph
 
 PetClinic only exercises `immutable-data-contracts`: it has no API specs or event schemas, so the
@@ -99,10 +123,12 @@ $0, saving $0.096. The Batch API wasn't tried: the wrapper has no way to use it.
 - **Context is thin.** Role and consumers are "unknown" in every prompt (wrapper limitation; owner
   Neil).
 - **Dev numbers are optimistic.** The rule, the v2 prompt, the negatives and the labels all follow
-  the same guideline, PetClinic has one pattern's worth of instances, and every real candidate was
-  a true positive.
+  the same guideline, and PetClinic has one pattern's worth of instances. Before the #77 tie-break,
+  every real candidate was a true positive; now the rule makes 1 false find of 17.
 
 ## Open decision: which model for the held-out run
+
+**Decided on #49 (2026-12-06): Sonnet for every category.** The text below is the case as it was put.
 
 The other categories freeze Haiku. For contracts, Sonnet kept all 17 true finds where Haiku
 dropped 3, for about $0.0036 per candidate instead of $0.0003. With about 11 to 20 contracts

@@ -1,12 +1,12 @@
 ## everything to Claude (haiku, find-v1, together) (PetClinic; labels: api-stability + modularity only)
 Overall
 group  candidates    TP    FP  TC labels  found  precision  recall
-all            18    17     1         17     17       0.94    1.00
+all            18    16     2         16     16       0.89    1.00
 
 By pattern
 group                     candidates    TP    FP  TC labels  found  precision  recall
-immutable-data-contracts          18    17     1         17     17       0.94    1.00
+immutable-data-contracts          18    16     2         16     16       0.89    1.00
 
 By category
 group          candidates    TP    FP  TC labels  found  precision  recall
-api-stability          18    17     1         17     17       0.94    1.00
+api-stability          18    16     2         16     16       0.89    1.00
