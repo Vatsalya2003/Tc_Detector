@@ -1,0 +1,112 @@
+## distributed-transactions-kafka distributed-tracing: rules only
+Only pattern distributed-tracing
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+By pattern
+group                candidates    TP    FP  TC labels  found  precision  recall
+distributed-tracing           3     3     0          3      3       1.00    1.00
+
+By category
+group          candidates    TP    FP  TC labels  found  precision  recall
+observability           3     3     0          3      3       1.00    1.00
+## distributed-transactions-kafka distributed-tracing: rules + Claude (claude-sonnet-5-5)
+Only pattern distributed-tracing
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+By pattern
+group                candidates    TP    FP  TC labels  found  precision  recall
+distributed-tracing           3     3     0          3      3       1.00    1.00
+
+By category
+group          candidates    TP    FP  TC labels  found  precision  recall
+observability           3     3     0          3      3       1.00    1.00
+## distributed-transactions-kafka event-schema-versioning: rules only
+Only pattern event-schema-versioning
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             2     2     0          2      2       1.00    1.00
+
+By pattern
+group                    candidates    TP    FP  TC labels  found  precision  recall
+event-schema-versioning           2     2     0          2      2       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+modularity           2     2     0          2      2       1.00    1.00
+## distributed-transactions-kafka event-schema-versioning: rules + Claude (claude-sonnet-5-5)
+Only pattern event-schema-versioning
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             2     2     0          2      2       1.00    1.00
+
+By pattern
+group                    candidates    TP    FP  TC labels  found  precision  recall
+event-schema-versioning           2     2     0          2      2       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+modularity           2     2     0          2      2       1.00    1.00
+## distributed-transactions-kafka saga: rules only
+Only pattern saga
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          1      0        n/a    0.00
+
+By pattern
+group  candidates    TP    FP  TC labels  found  precision  recall
+saga            0     0     0          1      0        n/a    0.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+modularity           0     0     0          1      0        n/a    0.00
+## distributed-transactions-kafka saga: rules + Claude (claude-sonnet-5-5)
+Only pattern saga
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             0     0     0          1      0        n/a    0.00
+
+By pattern
+group  candidates    TP    FP  TC labels  found  precision  recall
+saga            0     0     0          1      0        n/a    0.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+modularity           0     0     0          1      0        n/a    0.00
+## distributed-transactions-kafka health-checks: rules only
+Only pattern health-checks
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+By pattern
+group          candidates    TP    FP  TC labels  found  precision  recall
+health-checks           3     3     0          3      3       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           3     3     0          3      3       1.00    1.00
+## distributed-transactions-kafka health-checks: rules + Claude (claude-sonnet-5-5)
+Only pattern health-checks
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+By pattern
+group          candidates    TP    FP  TC labels  found  precision  recall
+health-checks           3     3     0          3      3       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           3     3     0          3      3       1.00    1.00

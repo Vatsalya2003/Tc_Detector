@@ -1,0 +1,56 @@
+## spring-kafka-microservices-app structured-logging: rules only
+Only pattern structured-logging
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+By pattern
+group               candidates    TP    FP  TC labels  found  precision  recall
+structured-logging           3     3     0          3      3       1.00    1.00
+
+By category
+group          candidates    TP    FP  TC labels  found  precision  recall
+observability           3     3     0          3      3       1.00    1.00
+## spring-kafka-microservices-app structured-logging: rules + Claude (claude-sonnet-5-5)
+Only pattern structured-logging
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+By pattern
+group               candidates    TP    FP  TC labels  found  precision  recall
+structured-logging           3     3     0          3      3       1.00    1.00
+
+By category
+group          candidates    TP    FP  TC labels  found  precision  recall
+observability           3     3     0          3      3       1.00    1.00
+## spring-kafka-microservices-app circuit-breaker-retry: rules only
+Only pattern circuit-breaker-retry
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             4     2     2          2      2       0.50    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     2     2          2      2       0.50    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           4     2     2          2      2       0.50    1.00
+## spring-kafka-microservices-app circuit-breaker-retry: rules + Claude (claude-sonnet-5-5)
+Only pattern circuit-breaker-retry
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     2     1          2      2       0.67    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           3     2     1          2      2       0.67    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           3     2     1          2      2       0.67    1.00
