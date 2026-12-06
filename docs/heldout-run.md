@@ -28,9 +28,9 @@ Nothing in this section touches the held-out repo.
 - [x] A's patterns (`distributed-tracing`, `structured-logging`), primary D: #72, #73 merged
 - [x] D's pattern (`externalised-config`) on `spring-cloud-demo`, primary C: #75 merged. It replaces
       Piggy Metrics (#64), which rules had been run on.
-- [ ] Agreement samples (seed 2026). Kafka repos: drawn (#76); D's and C's rows answered (#78,
-      #80); A's 3 rows pending. `spring-cloud-demo`: not drawn yet; B is second labeller. The
-      samples measure the labels, so they don't block the run.
+- [ ] Agreement samples (seed 2026). Kafka repos: drawn (#76), answered (#78, #80, #81) and merged
+      in #83, 6 of 6 agree. `spring-cloud-demo`: not drawn yet; B is second labeller. The samples
+      measure the labels, so they don't block the run.
 - [ ] Nobody has run any rule on any of the three repos. If someone has, say so on the PR before
       the run, as was done for Piggy Metrics (#64).
 
