@@ -1,0 +1,69 @@
+# Resilience Experiment 1 + prompt v1 vs v2 (dev set: PetClinic e8b747a + saga fixture)
+# claude-haiku-5-5, effort medium, --no-fallbacks, 2026-12-05. Negatives: results/resilience/dev/candidates/negatives.jsonl (10, none labelled TC)
+
+## PetClinic: rules only
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+health-checks                   5     5     0          5      5       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           9     9     0          9      9       1.00    1.00
+
+## PetClinic: rules + stage3-resilience-v1
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+health-checks                   5     5     0          5      5       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           9     9     0          9      9       1.00    1.00
+
+## PetClinic: rules + stage3-resilience-v2
+Only category automation, modularity
+
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             9     9     0          9      9       1.00    1.00
+
+By pattern
+group                  candidates    TP    FP  TC labels  found  precision  recall
+circuit-breaker-retry           4     4     0          4      4       1.00    1.00
+health-checks                   5     5     0          5      5       1.00    1.00
+
+By category
+group       candidates    TP    FP  TC labels  found  precision  recall
+automation           9     9     0          9      9       1.00    1.00
+
+## saga fixture (owner-written labels): rules
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+## saga fixture (owner-written labels): v1
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+## saga fixture (owner-written labels): v2
+Overall
+group  candidates    TP    FP  TC labels  found  precision  recall
+all             3     3     0          3      3       1.00    1.00
+
+## Hand-made negatives (10): accepted = false positives
+v1: accepted 3 / 10
+v2: accepted 0 / 10
