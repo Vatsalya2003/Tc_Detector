@@ -13,7 +13,7 @@
       "unit": "service",
       "pattern": "health-checks",
       "second_labeller": "A",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
@@ -26,7 +26,7 @@
       "unit": "service",
       "pattern": "saga",
       "second_labeller": "A",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
