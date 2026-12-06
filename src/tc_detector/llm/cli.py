@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from tc_detector.contracts.candidate import Candidate
-from tc_detector.llm.context import build_context, service_facts
+from tc_detector.llm.context import build_context
 from tc_detector.llm.costlog import summarize
 from tc_detector.llm.prompts import PROMPTS
 from tc_detector.llm.wrapper import DEFAULT_MODEL, Attributor, Settings
@@ -35,12 +35,7 @@ def load_candidates(path: Path) -> list[dict[str, Any]]:
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="tc-attribute", description=__doc__.splitlines()[0])
     p.add_argument("candidates", type=Path, help="candidate .json (object or list) or .jsonl")
-    p.add_argument(
-        "--repo",
-        type=Path,
-        help="the scanned target folder (targets/<name>, plus its `path:` if targets.yaml "
-        "has one): gives service role, consumers and git history",
-    )
+    p.add_argument("--repo", type=Path, help="checkout of the target repo (snippet, git history)")
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
     p.add_argument("--prompt-version", default="stage3-v1", choices=sorted(PROMPTS))
@@ -73,30 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     attributor = Attributor(settings)
     candidates = load_candidates(args.candidates)
 
-    # Scan the target once for the whole run; every context reuses it.
-    scanned: dict[str, Any] = {}
-    if args.repo is not None and candidates:
-        from tc_detector.scanner import scan
-
-        targets = sorted({f"{c['repo']}@{c['commit']}" for c in candidates})
-        if len(targets) > 1:
-            print(
-                f"--repo is one target, but the candidates come from {len(targets)}: "
-                f"{', '.join(targets)}. Split the file by repo and commit.",
-                file=sys.stderr,
-            )
-            return 2
-        first = candidates[0]
-        inventory = scan(args.repo, repo_name=first["repo"], commit=first["commit"])
-        scanned = {"inventory": inventory, "facts": service_facts(args.repo, inventory)}
-
-    def context_for(cand: dict[str, Any]) -> dict[str, Any]:
-        return build_context(cand, args.repo, **scanned)
-
     if args.dry_run:
         prompt = PROMPTS[settings.prompt_version]
         for cand in candidates:
-            ctx = context_for(cand)
+            ctx = build_context(cand, args.repo)
             print(f"===== {cand['id']}  [{prompt.version}]\n--- system\n{prompt.system}")
             print(f"--- user\n{attributor.render_user(prompt, cand, ctx)}\n")
         return 0
@@ -113,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     verdicts = []
     try:
         for cand in candidates:
-            ctx = context_for(cand)
+            ctx = build_context(cand, args.repo)
             for r in range(args.repeats):
                 v = attributor.attribute(cand, ctx, repeat=r, adr=args.adr)
                 verdicts.append(v)
