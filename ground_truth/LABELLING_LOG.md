@@ -8,6 +8,27 @@ Newest entries first.
 
 ---
 
+## 2026-12-06: cs6510-checkout-microservices @ 241caa7 (agreement sample)
+
+- **Sample:** `cs6510-checkout-microservices-agreement.json`, seed 2026, 4 of 12 labels (#66). Second labellers:
+  B for D's `gateway` (1 row), D (Karan) for B's `immutable-data-contracts` (3 rows, #71).
+- **Merged:** all 4 answers copied into `cs6510-checkout-microservices.json` with `agreement merge`.
+  No disagreements, so no tie-break was needed.
+
+| Group | Sampled | Agreed | Agreement | Kappa |
+|---|---|---|---|---|
+| all | 4 | 4 | 1.00 | n/a |
+| `gateway` | 1 | 1 | 1.00 | n/a |
+| `immutable-data-contracts` | 3 | 3 | 1.00 | n/a |
+
+- **Kappa is n/a:** every primary and second answer is `true`, so kappa can't be computed (GUIDELINES.md,
+  "Agreement sample"). Report the agreement.
+- **The `gateway` row isn't blind:** B had seen C's `gateway` label while reviewing #61, before answering it.
+  B checked it against the code (`gateway` `application.properties` lines 4-9: the only port; its controllers
+  forward to the services) and answered `true`. Without that row: 3 of 3 agree, all D's blind answers.
+
+---
+
 ## 2026-12-06: spring-cloud-demo @ 736c72a
 
 - **Repo:** `spring-cloud-demo` at `736c72a9f72e6132478c78127413ecca2486aff6`, an added held-out repo
