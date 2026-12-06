@@ -17,26 +17,26 @@
   and the credit pays off when you add a step or split a service without a
   distributed lock.
 
-Where these patterns occur in PetClinic is deliberately not written here: Abhi
-labels them, and must do so from the guidelines alone. Owner notes on the
-development set are added after labels freeze on Nov 20.
+Where they occur in PetClinic (dev set, labelled by Abhi before Nov 20):
+`circuit-breaker-retry` 4, all in `api-gateway` (the default `CircuitBreaker` + `Retry`
+filters, the genai route breaker, the default Resilience4j config bean, and the programmatic
+breaker in `ApiGatewayController`); `health-checks` 5 (every service with
+`spring-boot-starter-actuator`); `saga` none.
 
-## Questions for the labelling guidelines (Karan, S6)
+## Settled with the labelling guidelines
 
-1. Circuit breaker unit: I emit one candidate per **method** (Java) or per
-   **filter list / config block** (YAML). The guideline should say the same, or
-   one-to-one matching will count the extra granularity as false positives.
-2. Do adjacent `circuitbreaker:` and `retry:` blocks under `resilience4j:` form
-   one unit or two? The rule currently merges adjacent blocks into one.
-3. Does a dependency in `pom.xml` with no use site count? The rule says no.
-4. Health checks: is a default Actuator `/health` with no custom indicator TC,
-   or only non-trivial checks (the spec says "non-trivial logic")?
-   **Answered in GUIDELINES.md:** the actuator dependency alone counts.
+1. **Circuit breaker unit:** `line_range` covering the whole filter or config block, or
+   the lines from `create` to `run` (GUIDELINES.md). The rule emits one candidate per
+   method (Java) or per filter list or config block (YAML), and merges adjacent
+   `circuitbreaker:` and `retry:` blocks into one.
+2. **A resilience dependency in `pom.xml` with no use site doesn't count.** PetClinic's
+   `genai-service` has one and has no label.
+3. **Health checks:** the actuator dependency alone counts (GUIDELINES.md).
 
 ## Rules
 
-Run both with `tc-rules-resilience --repo <target folder>` (`--pattern` to pick one). The
-repo name and commit come from targets.yaml.
+Run all three with `tc-rules-resilience --repo <target folder>` (`--pattern` to pick one). The
+repo name and commit come from targets.yaml; a `role: test` target also needs `--held-out`.
 
 | Pattern | Module | Unit | PetClinic (dev) |
 |---|---|---|---|
@@ -57,9 +57,11 @@ sagas. Orchestration: a `try` with at least two steps, one of them another servi
 `catch` undoes a step. Choreography: a compensating listener for a failure event in a
 service that also publishes events from an entry point (it starts flows); services that
 only react get none, even when they publish through a helper or a separate publisher class
-that only their listeners call (callers are traced across the service's files). Not detected: reactive `onErrorResume` compensation, functional
-Stream consumers, LRA/Camel/Seata. Neither PetClinic nor the course repo has a saga, so it
-is checked on the synthetic fixture `tests/fixtures/saga_repo` (owner-written labels:
-report separately, not as accuracy).
+that only their listeners call (callers are traced across the service's files). Not
+detected: reactive `onErrorResume` compensation, functional Stream consumers,
+LRA/Camel/Seata. Neither PetClinic nor the course repo has a saga. On the dev side it is
+checked on the synthetic fixture `tests/fixtures/saga_repo` (owner-written labels: report
+separately, not as accuracy). The held-out set has real saga labels on the added repo
+`distributed-transactions-kafka` (labelled by Abhi), which is where its test accuracy comes from.
 
 The dev scores are optimistic: the rules and the labels follow the same guideline.
