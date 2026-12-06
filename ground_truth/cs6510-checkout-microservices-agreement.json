@@ -13,7 +13,7 @@
       "unit": "service",
       "pattern": "gateway",
       "second_labeller": "B",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
