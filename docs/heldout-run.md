@@ -1,9 +1,10 @@
-# Held-out run: the one scored run on the course repo
+# Held-out run: the one scored run on the test set
 
 Owner: B (Abhi, evaluation). This is the single scored run of every category on the held-out
-test set, `cs6510-checkout-microservices` at `241caa7` (`week6-events`). Each area's own recipe
-(e.g. `docs/experiments-abstraction.md`) covers its extra experiments. This file is the shared
-core that every category goes through once, the same way.
+test set, `cs6510-checkout-microservices` at `241caa7` (`week6-events`), plus the two repos added
+on 2026-12-06 for the patterns the course repo has no positives for (section 8). Each area's own
+recipe (e.g. `docs/experiments-abstraction.md`) covers its extra experiments. This file is the
+shared core that every category goes through once, the same way.
 
 **Run it once. Don't change rules, prompts, models or labels because of what it shows.** The
 test set is scored once (CLAUDE.md, `targets.yaml` role `test`). If something is broken, stop,
@@ -19,6 +20,15 @@ Nothing in this section touches the held-out repo.
 - [ ] A's and C's patterns: 0 labels, logged in `LABELLING_LOG.md` (done: #29, #36)
 - [ ] Held-out agreement sample drawn (seed 2026) and merged. Only B's and D's patterns have labels to sample.
 - [ ] The label file is frozen. Any later change goes in the GUIDELINES.md change log.
+
+**Labels for the added test repos** (section 8; each repo is labelled only for its listed patterns)
+- [x] Both repos pinned in `targets.yaml` (#62)
+- [ ] C's patterns (`saga`, `health-checks`, `circuit-breaker-retry`), primary B: #63 merged
+- [ ] B's pattern (`event-schema-versioning`), primary A: merged
+- [ ] A's patterns (`distributed-tracing`, `structured-logging`), primary D: merged
+- [ ] Agreement sample for both repos drawn (seed 2026) and merged
+- [ ] Nobody has run any rule on either repo. If someone has, say so on the PR before the run,
+      as was done for Piggy Metrics (#64).
 
 **Rules** (all on `main`)
 - [ ] abstraction: `gateway`, `externalised_config`, `feature_flags` (done: #30–#32)
@@ -38,9 +48,9 @@ Nothing in this section touches the held-out repo.
 | resilience | `stage3-resilience-v2` | yes (#55; frozen by Experiment 1, `docs/prompt-log.md`) |
 
 **Team decisions**
-- [ ] Model for the Claude step (#49). The options are Haiku for every category, Sonnet for every
-      category, or Haiku with Sonnet for contracts only. Neil voted for Sonnet everywhere. Fill
-      `MODEL` in section 2 with the answer.
+- [x] Model for the Claude step (#49): **Sonnet for every category**, 3–1 (Neil, Vatsalya, Abhi;
+      Karan voted Haiku). The models agreed on every verdict for abstraction, observability and
+      resilience, but on contracts Haiku drops 3 of 17 true DTOs. `MODEL` in section 2 is set.
 - [x] #48 (role/consumers/history context) is **not on `main`** for this run, so the held-out
       inputs match what every dev comparison measured (agreed on #48). It merged early, on
       2026-12-04, and was reverted before the run (Neil agreed on #48). Check: `grep -c service_facts
@@ -83,7 +93,7 @@ SHA=241caa78568f1fb19056b85d318adfd07f8326b0
 REPO=targets/$NAME/week6-events                   # the targets.yaml `path:`
 LABELS=ground_truth/$NAME.json
 OUT=results/heldout
-MODEL=claude-sonnet-5-5                           # DECIDE on #49 before running
+MODEL=claude-sonnet-5-5                           # decided on #49
 test "$(git -C targets/$NAME rev-parse HEAD)" = "$SHA" || { echo "wrong commit"; exit 1; }
 uv run python -c "from tc_detector.contracts.label import load_labels; print(len(load_labels('$LABELS')), 'labels')"
 mkdir -p $OUT/candidates $OUT/claude
@@ -187,7 +197,101 @@ What the labels already say about the test set (`LABELLING_LOG.md`):
 - Call out where test differs from dev, without "fixing" anything.
 - Commit `$OUT` as it is: candidates, verdicts, cost log, scores and report.
 
-## 8. Afterwards
+## 8. The added test repos
+
+Run this in the same shell, after sections 2–6: it reuses `MODEL`, `attr` and `confirmed`, and
+the section 5 cost check counts these candidates too. Each repo is labelled **only** for the
+patterns below (`targets.yaml`, `LABELLING_LOG.md`), so:
+
+- Only the rule areas with a labelled pattern run, and `keep` drops every candidate for any other
+  pattern before the Claude step. Those candidates have no labels to match, so they would count
+  as false positives, and sending them to Claude would pay for verdicts nobody scores.
+- Scoring is one `--pattern` call per labelled pattern, never `--category`.
+
+| Repo | Commit | Patterns (area) |
+|---|---|---|
+| `distributed-transactions-kafka` | `eac0785` | `distributed-tracing` (observability), `event-schema-versioning` (contracts), `saga`, `health-checks` (resilience) |
+| `spring-kafka-microservices-app` | `5b747e4` | `structured-logging` (observability), `circuit-breaker-retry` (resilience) |
+
+Neither repo has a `path:`, so `REPO` is the whole checkout. `--repo-name` and `--commit` are
+still passed, as in section 2.
+
+**Rehearsed on 2026-12-06** on PetClinic instead, with the helpers below copied from this file,
+the first repo's steps, and `attr` replaced by a stub (no API calls). `keep` cut observability
+from 8 candidates to 5 (`distributed-tracing` only). `distributed-tracing`, `health-checks` and
+`circuit-breaker-retry` each came out 1.00 / 1.00. `event-schema-versioning` (0 candidates, 0
+labels on PetClinic) printed "(nothing to score)" and the run went on. `report` wrote its file.
+
+```bash
+added_setup() {  # added_setup <name> <sha>: point NAME, SHA, REPO, LABELS and OUT at one repo
+  NAME=$1; SHA=$2; REPO=targets/$NAME; LABELS=ground_truth/$NAME.json; OUT=results/heldout/$NAME
+  test "$(git -C $REPO rev-parse HEAD)" = "$SHA" || { echo "$NAME: wrong commit"; return 1; }
+  mkdir -p $OUT/candidates $OUT/claude
+}
+keep() {  # keep <area> <pattern...>: only the candidates for this repo's labelled patterns
+  python3 -c "import json,sys; ok=set(sys.argv[3:]); open(sys.argv[2],'w').writelines(l for l in open(sys.argv[1]) if json.loads(l)['pattern'] in ok)" \
+    $OUT/candidates/$1-all.jsonl $OUT/candidates/$1.jsonl "${@:2}"
+}
+pscore() {  # pscore <area> <pattern>: one pattern, rules only and rules + Claude
+  echo "## $NAME $2: rules only"
+  uv run python -m tc_detector.eval.score --candidates $OUT/candidates/$1.jsonl --labels $LABELS \
+    --pattern $2 || echo "(nothing to score)"
+  echo "## $NAME $2: rules + Claude ($MODEL)"
+  uv run python -m tc_detector.eval.score --candidates $OUT/claude/confirmed-$1.jsonl --labels $LABELS \
+    --pattern $2 || echo "(nothing to score)"
+}
+report() {  # the same report as section 6, for the current repo
+  uv run python -m tc_detector.eval.report --cost-log $OUT/claude/cost_log.jsonl \
+    --verdicts $OUT/claude/verdicts-*.jsonl --candidates $OUT/claude/confirmed-*.jsonl \
+    --labels $LABELS > $OUT/report.md
+}
+
+added_setup distributed-transactions-kafka eac0785df5cc99122360fd45f7cd7b99581ac45b
+uv run tc-rules-observability --repo $REPO --repo-name $NAME --commit $SHA \
+  --out $OUT/candidates/observability-all.jsonl
+uv run python -m tc_detector.rules.contracts.event_schema_versioning $REPO --repo-name $NAME \
+  --commit $SHA > $OUT/candidates/contracts-all.jsonl
+uv run tc-rules-resilience --repo $REPO --repo-name $NAME --commit $SHA --held-out \
+  --out $OUT/candidates/resilience-all.jsonl
+keep observability distributed-tracing
+keep contracts     event-schema-versioning
+keep resilience    saga health-checks
+wc -l $OUT/candidates/*.jsonl
+attr observability stage3-observability-v2 && confirmed observability
+attr contracts     stage3-contracts-v2     && confirmed contracts
+attr resilience    stage3-resilience-v2    && confirmed resilience
+{
+  pscore observability distributed-tracing
+  pscore contracts     event-schema-versioning
+  pscore resilience    saga
+  pscore resilience    health-checks
+} > $OUT/scores.txt
+report
+
+added_setup spring-kafka-microservices-app 5b747e44ccc0992556e1e14432957a18514455fd
+uv run tc-rules-observability --repo $REPO --repo-name $NAME --commit $SHA \
+  --out $OUT/candidates/observability-all.jsonl
+uv run tc-rules-resilience --repo $REPO --repo-name $NAME --commit $SHA --held-out \
+  --out $OUT/candidates/resilience-all.jsonl
+keep observability structured-logging
+keep resilience    circuit-breaker-retry
+wc -l $OUT/candidates/*.jsonl
+attr observability stage3-observability-v2 && confirmed observability
+attr resilience    stage3-resilience-v2    && confirmed resilience
+{
+  pscore observability structured-logging
+  pscore resilience    circuit-breaker-retry
+} > $OUT/scores.txt
+report
+```
+
+Report these the way section 7 says, with one more rule: give each added repo's numbers per
+pattern, next to the course repo's, and say which patterns that repo was labelled for. A pattern
+with 0 positive labels there is a precision result only, as in section 7. Commit
+`results/heldout/<name>/` for both repos as it is. The `*-all.jsonl` files stay in, so anyone
+can see what `keep` dropped.
+
+## 9. Afterwards
 
 - #48 can (re-)land. Neil then runs "context vs no context" on the dev set as its own experiment.
 - Any rule or prompt change that the test results suggest is written down as future work.

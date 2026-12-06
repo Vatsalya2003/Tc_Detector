@@ -52,8 +52,42 @@ Newest entries first.
     own (choreography edge case). One saga, one label.
   - `health-checks`: `common-lib` is a library with Avro schemas and constants, with no Spring Boot app or
     actuator. The Kubernetes manifests in `k8s/app/` (repo root) have no liveness or readiness probes.
-- **Pending:** `event-schema-versioning` (primary A) and `distributed-tracing` (primary D). Then the
-  agreement sample: A is second for `saga` and `health-checks`.
+- **Pending:** `distributed-tracing` (primary D). Then the agreement sample: A is second for `saga` and
+  `health-checks`. `event-schema-versioning` (primary A) is in the entry below; its labels and these were
+  combined in the same file when #63 merged, both kept.
+
+---
+
+## 2026-12-06: distributed-transactions-kafka @ eac0785
+
+- **Repo:** `distributed-transactions-kafka` at `eac0785df5cc99122360fd45f7cd7b99581ac45b`
+  (`github.com/ashutoshsahoo/distributed-transactions-kafka`), a held-out test repo.
+  Pinned in `targets.yaml` on `main` since #62 (`role: test`).
+- **Who:** labeller A (Vatsalya), primary labeller for Person B's patterns, here `event-schema-versioning`
+  only, labelling from GUIDELINES.md only. Done before looking at any rule or Claude output.
+- **Scope:** `event-schema-versioning` only, over all 4 services found by the scanner: `common-lib`,
+  `order-service`, `payment-service`, `stock-service`. B's other patterns on this repo aren't covered here.
+
+| Pattern | Labels | Outcome |
+|---|---|---|
+| `event-schema-versioning` | 2 | The two Avro schemas in `common-lib/src/main/avro/`: `Order.avsc`, the order event that is the value of every record on `orders`, `orders.payment` and `orders.stock`; and `OrderKey.avsc`, the record key (`orderId` only), labelled as unsure. All three services use them through Confluent's schema registry (`schema.registry.url`, `KafkaAvroSerializer`/`KafkaAvroDeserializer`, `SpecificAvroSerde`). Neither schema has field defaults or a version in its name or namespace, and no registry compatibility level is set. |
+
+- **Near-misses skipped** (no `is_tc: false` labels, per "Patterns the repo doesn't have"): order-service
+  `OrderDto.java`, an HTTP response body never sent to Kafka; the registry settings in the three services'
+  `application.yml`; and the registry-backed serdes in order-service `OrderServiceApplication.java`. The last
+  four are evidence for the two schemas, not schema files.
+- **Schema registry server is outside any service:** it runs from the root `kraft-kafka-schema-registry-ui.yml`
+  and `k8s/kafka/kafka-kraft-stack.yaml`, and `k8s/app/*-v1.yml` pass its URL to the services. Files outside
+  any service can't be labelled (known limitation), so they are evidence only.
+- **No rule run:** no rule, candidate or Claude output for this repo was looked at.
+  Only the scanner was run, with output kept out of the repo.
+- **Pending:**
+  - **Second labeller:** D (Karan) for B's patterns. Draw the agreement sample (seed 2026) once these are frozen;
+    D answers it without opening the label file first.
+  - **Same file on another branch:** `origin/abhi/added-test-labels-c` also creates
+    `ground_truth/distributed-transactions-kafka.json`. It wasn't opened here, because A is a blind second labeller
+    for its patterns. The second of the two PRs to merge will conflict on that file, so someone who isn't labelling
+    those patterns blind should combine them.
 
 ---
 
