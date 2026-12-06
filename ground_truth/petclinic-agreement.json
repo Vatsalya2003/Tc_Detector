@@ -104,7 +104,7 @@
       "unit": "file",
       "pattern": "immutable-data-contracts",
       "second_labeller": "D",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
@@ -117,7 +117,7 @@
       "unit": "file",
       "pattern": "immutable-data-contracts",
       "second_labeller": "D",
-      "second_is_tc": null,
+      "second_is_tc": true,
       "adjudicated_by": null,
       "final_is_tc": null
     },
@@ -130,7 +130,7 @@
       "unit": "file",
       "pattern": "immutable-data-contracts",
       "second_labeller": "D",
-      "second_is_tc": null,
+      "second_is_tc": false,
       "adjudicated_by": null,
       "final_is_tc": null
     },
@@ -143,7 +143,7 @@
       "unit": "file",
       "pattern": "immutable-data-contracts",
       "second_labeller": "D",
-      "second_is_tc": null,
+      "second_is_tc": false,
       "adjudicated_by": null,
       "final_is_tc": null
     }
