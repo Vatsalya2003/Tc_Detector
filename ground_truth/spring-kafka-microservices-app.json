@@ -1,0 +1,38 @@
+[
+  {
+    "label_id": "spring-kafka-microservices-app:order-service:src/main/java/com/minejava/orderservice/controller/OrderController.java:30-32:circuit-breaker-retry",
+    "repo": "spring-kafka-microservices-app",
+    "commit": "5b747e44ccc0992556e1e14432957a18514455fd",
+    "service": "order-service",
+    "file": "src/main/java/com/minejava/orderservice/controller/OrderController.java",
+    "line_start": 30,
+    "line_end": 32,
+    "unit": "line_range",
+    "pattern": "circuit-breaker-retry",
+    "category": "automation",
+    "is_tc": true,
+    "labeller": "B",
+    "second_labeller": null,
+    "second_is_tc": null,
+    "adjudicated_by": null,
+    "notes": "@CircuitBreaker(name=\"inventory\", fallbackMethod), @TimeLimiter and @Retry on placeOrder, which calls inventory-service over WebClient (OrderService.java lines 63-68)"
+  },
+  {
+    "label_id": "spring-kafka-microservices-app:order-service:src/main/resources/application.yaml:50-73:circuit-breaker-retry",
+    "repo": "spring-kafka-microservices-app",
+    "commit": "5b747e44ccc0992556e1e14432957a18514455fd",
+    "service": "order-service",
+    "file": "src/main/resources/application.yaml",
+    "line_start": 50,
+    "line_end": 73,
+    "unit": "line_range",
+    "pattern": "circuit-breaker-retry",
+    "category": "automation",
+    "is_tc": true,
+    "labeller": "B",
+    "second_labeller": null,
+    "second_is_tc": null,
+    "adjudicated_by": null,
+    "notes": "resilience4j config for the `inventory` instance: circuitbreaker (lines 51-61), timelimiter (63-66) and retry (69-73)"
+  }
+]
