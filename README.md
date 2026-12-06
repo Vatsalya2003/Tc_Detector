@@ -18,6 +18,7 @@ uv run pytest                            # offline: no key, no cost
 
 ## Run it
 
+Run these from the repo root (rule commands look up targets/ relative to it).
 On the dev repo. The rules are free; only `tc-attribute` and `tc-find` call Claude.
 For a target with a `path:` in `targets.yaml`, also pass `--repo-name` and `--commit`
 (see `docs/heldout-run.md`).

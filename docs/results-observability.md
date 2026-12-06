@@ -3,7 +3,8 @@
 Owner: A (Vatsalya). Patterns: `distributed-tracing`, `structured-logging` and
 `custom-metrics` (all observability). Run on 2026-12-01 on the **development set only**:
 PetClinic at `e8b747a`, plus 6 hand-made wrong candidates. The held-out set is scored
-once, after the Dec 1 freeze (`docs/heldout-run.md`):
+once, after the Dec 1 freeze (`docs/heldout-run.md`; results in
+[Test set (held-out)](#test-set-held-out)):
 - The course repo has 0 observability labels, so every candidate there is a false
   positive: a precision result only.
 - `distributed-tracing` is also scored on `distributed-transactions-kafka`, and
@@ -108,12 +109,47 @@ Claude confirmed all 8.
 On this data the rules prefilter wins: the same recall, no false positives, and about a
 thirteenth of the cost.
 
+## Test set (held-out)
+
+The one scored run (`docs/heldout-run.md`), on 2026-12-06 by B (Abhi) on `main` at
+`92285d3`: `claude-sonnet-5-5` (#49), effort `medium`, `--no-fallbacks`, the frozen
+`stage3-observability-v2`, no cached verdicts. Nothing was changed or re-run because of the
+results (`results/heldout/RUN.md`). Raw outputs: `results/heldout/` for the course repo and
+`results/heldout/<repo>/` for the added repos.
+
+| Repo | Pattern | TC labels | Candidates | Rules only P / R | Rules + Claude P / R |
+|---|---|---|---|---|---|
+| `distributed-transactions-kafka` | `distributed-tracing` | 3 | 3 | 1.00 / 1.00 | 1.00 / 1.00 |
+| `spring-kafka-microservices-app` | `structured-logging` | 3 | 3 | 1.00 / 1.00 | 1.00 / 1.00 |
+| course repo (`week6-events`) | all three | 0 | 0 | n/a: 0 false positives | n/a |
+
+- **Distributed tracing:** one candidate per service (order, payment and stock). Claude
+  confirmed all 3, at confidence 4-5.
+- **Structured logging:** three config files (api-gateway `application.properties`,
+  discovery-server and product-service `application.yaml`). Claude confirmed all 3, at
+  confidence 4. This is the pattern's first score on real code.
+- **Course repo:** 0 observability labels, and the rules made 0 candidates, so there are no
+  false positives. With nothing to find, recall can't be measured.
+- **`custom-metrics` is unmeasurable.** No test repo has a label for it: the course repo has
+  none, and the two added repos aren't labelled for it.
+- **Not scored:** on `spring-kafka-microservices-app` the rules also made 7
+  `distributed-tracing` candidates. That repo isn't labelled for tracing, so `keep` dropped
+  them before the Claude step (runbook section 8): they count as neither right nor wrong.
+  They are in `candidates/observability-all.jsonl`.
+- **Cost:** 6 Claude calls, all new, **$0.0214**: $0.0132 on
+  `distributed-transactions-kafka` and $0.0082 on `spring-kafka-microservices-app`, from
+  their cost logs. The course repo cost $0 (0 candidates). This is on top of the $0.08
+  above; the whole held-out run, all areas, cost $0.1192.
+- **Same as dev:** Claude confirmed every candidate, so rules + Claude scored the same as
+  rules only. The numbers are small: 6 candidates against 6 labels.
+
 ## Known gaps
 
 - **`structured-logging` has no dev data.** PetClinic has no correlation-ID logging, so
   on the dev set this pattern was tested only by the rule's synthetic tests and one
-  hand-made negative (the default `logback-spring.xml`). It is labelled on the held-out
-  `spring-kafka-microservices-app`, so the held-out run is its first score on real code.
+  hand-made negative (the default `logback-spring.xml`). Its only score on real code is
+  the held-out one: 1.00 / 1.00 on `spring-kafka-microservices-app` (3 of 3, see
+  [Test set (held-out)](#test-set-held-out)).
 - **The wrong candidates are hand-made.** The rules never produced a wrong candidate on
   PetClinic, so the 6 negatives were written from the guideline's "doesn't count" cases.
   They show the prompt can reject those cases, not how often a rule makes them.
