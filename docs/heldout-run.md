@@ -1,7 +1,7 @@
 # Held-out run: the one scored run on the test set
 
 Owner: B (Abhi, evaluation). This is the single scored run of every category on the held-out
-test set, `cs6510-checkout-microservices` at `241caa7` (`week6-events`), plus the two repos added
+test set, `cs6510-checkout-microservices` at `241caa7` (`week6-events`), plus the three repos added
 on 2026-12-06 for the patterns the course repo has no positives for (section 8). Each area's own
 recipe (e.g. `docs/experiments-abstraction.md`) covers its extra experiments. This file is the
 shared core that every category goes through once, the same way.
@@ -16,26 +16,30 @@ Nothing in this section touches the held-out repo.
 
 **Labels** (`ground_truth/cs6510-checkout-microservices.json`)
 - [x] B's patterns, primary A: #37 merged (11 `immutable-data-contracts` labels)
-- [ ] D's patterns, primary C (Neil): merged
-- [ ] A's and C's patterns: 0 labels, logged in `LABELLING_LOG.md` (done: #29, #36)
-- [ ] Held-out agreement sample drawn (seed 2026) and merged. Only B's and D's patterns have labels to sample.
+- [x] D's patterns, primary C (Neil): #61 merged (1 `gateway` label; 0 `externalised-config`, 0 `feature-flags`)
+- [x] A's and C's patterns: 0 labels, logged in `LABELLING_LOG.md` (done: #29, #36)
+- [x] Held-out agreement sample drawn (seed 2026) and merged: #66, #71, #74. 4 of 4 agree.
 - [ ] The label file is frozen. Any later change goes in the GUIDELINES.md change log.
 
 **Labels for the added test repos** (section 8; each repo is labelled only for its listed patterns)
-- [x] Both repos pinned in `targets.yaml` (#62)
-- [ ] C's patterns (`saga`, `health-checks`, `circuit-breaker-retry`), primary B: #63 merged
-- [ ] B's pattern (`event-schema-versioning`), primary A: merged
-- [ ] A's patterns (`distributed-tracing`, `structured-logging`), primary D: merged
-- [ ] Agreement sample for both repos drawn (seed 2026) and merged
-- [ ] Nobody has run any rule on either repo. If someone has, say so on the PR before the run,
-      as was done for Piggy Metrics (#64).
+- [x] The two Kafka repos pinned in `targets.yaml` (#62); `spring-cloud-demo` pinned (#75)
+- [x] C's patterns (`saga`, `health-checks`, `circuit-breaker-retry`), primary B: #63 merged
+- [x] B's pattern (`event-schema-versioning`), primary A: #68 merged
+- [x] A's patterns (`distributed-tracing`, `structured-logging`), primary D: #72, #73 merged
+- [x] D's pattern (`externalised-config`) on `spring-cloud-demo`, primary C: #75 merged. It replaces
+      Piggy Metrics (#64), which rules had been run on.
+- [ ] Agreement samples (seed 2026). Kafka repos: drawn (#76); D's and C's rows answered (#78,
+      #80); A's 3 rows pending. `spring-cloud-demo`: not drawn yet; B is second labeller. The
+      samples measure the labels, so they don't block the run.
+- [ ] Nobody has run any rule on any of the three repos. If someone has, say so on the PR before
+      the run, as was done for Piggy Metrics (#64).
 
 **Rules** (all on `main`)
-- [ ] abstraction: `gateway`, `externalised_config`, `feature_flags` (done: #30–#32)
-- [ ] observability: `tc-rules-observability`, all three rules (done: #39)
-- [ ] contracts: the three rules. #44 (scanner refactor) is optional: on PetClinic its output is
+- [x] abstraction: `gateway`, `externalised_config`, `feature_flags` (done: #30–#32)
+- [x] observability: `tc-rules-observability`, all three rules (done: #39)
+- [x] contracts: the three rules. #44 (scanner refactor) is optional: on PetClinic its output is
       byte-for-byte the same, and on `week6-events` it reads the same files.
-- [ ] resilience: `tc-rules-resilience`: `circuit-breaker-retry`, `health-checks` (#52) and
+- [x] resilience: `tc-rules-resilience`: `circuit-breaker-retry`, `health-checks` (#52) and
       `saga` (#53). The course repo has 0 saga labels, so every saga candidate is a false positive.
 
 **Prompts** (`src/tc_detector/llm/prompts.py` on `main`)
@@ -189,7 +193,8 @@ What the labels already say about the test set (`LABELLING_LOG.md`):
 | automation (resilience) | 0 | Same as observability |
 | modularity (`saga`, `event-schema-versioning`) | 0 | Same as observability |
 | api-stability (`immutable-data-contracts`) | 11 | Precision and recall |
-| abstraction, configurability | pending (Neil) | Precision and recall, if there are positives |
+| abstraction (`gateway`) | 1 | Precision and recall, but recall rests on one label |
+| configurability (`externalised-config`, `feature-flags`) | 0 | Same as observability. `externalised-config` is measured on `spring-cloud-demo` instead (section 8). `feature-flags` has no positives in any test repo: unmeasurable |
 
 - Put the numbers in each area's results doc under a "Test set" heading, next to the dev
   numbers, with the total from `$OUT/claude/cost_log.jsonl`.
@@ -212,8 +217,9 @@ patterns below (`targets.yaml`, `LABELLING_LOG.md`), so:
 |---|---|---|
 | `distributed-transactions-kafka` | `eac0785` | `distributed-tracing` (observability), `event-schema-versioning` (contracts), `saga`, `health-checks` (resilience) |
 | `spring-kafka-microservices-app` | `5b747e4` | `structured-logging` (observability), `circuit-breaker-retry` (resilience) |
+| `spring-cloud-demo` | `736c72a` | `externalised-config` (abstraction) |
 
-Neither repo has a `path:`, so `REPO` is the whole checkout. `--repo-name` and `--commit` are
+None of the three has a `path:`, so `REPO` is the whole checkout. `--repo-name` and `--commit` are
 still passed, as in section 2.
 
 **Rehearsed on 2026-12-06** on PetClinic instead, with the helpers below copied from this file,
@@ -221,6 +227,8 @@ the first repo's steps, and `attr` replaced by a stub (no API calls). `keep` cut
 from 8 candidates to 5 (`distributed-tracing` only). `distributed-tracing`, `health-checks` and
 `circuit-breaker-retry` each came out 1.00 / 1.00. `event-schema-versioning` (0 candidates, 0
 labels on PetClinic) printed "(nothing to score)" and the run went on. `report` wrote its file.
+The `spring-cloud-demo` block was rehearsed the same way on PetClinic: the `externalised_config` rule
+gave 7 candidates, `keep` kept all 7, and `externalised-config` came out 1.00 / 1.00.
 
 ```bash
 added_setup() {  # added_setup <name> <sha>: point NAME, SHA, REPO, LABELS and OUT at one repo
@@ -283,12 +291,23 @@ attr resilience    stage3-resilience-v2    && confirmed resilience
   pscore resilience    circuit-breaker-retry
 } > $OUT/scores.txt
 report
+
+added_setup spring-cloud-demo 736c72a9f72e6132478c78127413ecca2486aff6
+uv run python -m tc_detector.rules.abstraction.externalised_config $REPO --repo-name $NAME \
+  --commit $SHA > $OUT/candidates/abstraction-all.jsonl
+keep abstraction externalised-config
+wc -l $OUT/candidates/*.jsonl
+attr abstraction stage3-abstraction-v2 && confirmed abstraction
+{
+  pscore abstraction externalised-config
+} > $OUT/scores.txt
+report
 ```
 
 Report these the way section 7 says, with one more rule: give each added repo's numbers per
 pattern, next to the course repo's, and say which patterns that repo was labelled for. A pattern
 with 0 positive labels there is a precision result only, as in section 7. Commit
-`results/heldout/<name>/` for both repos as it is. The `*-all.jsonl` files stay in, so anyone
+`results/heldout/<name>/` for all three repos as it is. The `*-all.jsonl` files stay in, so anyone
 can see what `keep` dropped.
 
 ## 9. Afterwards
