@@ -2,8 +2,13 @@
 
 Owner: A (Vatsalya). Patterns: `distributed-tracing`, `structured-logging` and
 `custom-metrics` (all observability). Run on 2026-12-01 on the **development set only**:
-PetClinic at `e8b747a`, plus 6 hand-made wrong candidates. The held-out course repo is
-scored once, after the Dec 1 freeze.
+PetClinic at `e8b747a`, plus 6 hand-made wrong candidates. The held-out set is scored
+once, after the Dec 1 freeze (`docs/heldout-run.md`):
+- The course repo has 0 observability labels, so every candidate there is a false
+  positive: a precision result only.
+- `distributed-tracing` is also scored on `distributed-transactions-kafka`, and
+  `structured-logging` on `spring-kafka-microservices-app` (runbook section 8). Neither
+  repo is labelled for `custom-metrics`.
 
 Claude prompt: `stage3-observability-v2`, frozen after the v1/v2 comparison in
 `docs/prompt-log.md`. Raw outputs: `results/observability/dev/`.
@@ -105,9 +110,10 @@ thirteenth of the cost.
 
 ## Known gaps
 
-- **`structured-logging` has no real data.** PetClinic has no correlation-ID logging, so
-  this pattern was tested only by the rule's synthetic tests and one hand-made negative
-  (the default `logback-spring.xml`). Its accuracy on real code is unknown.
+- **`structured-logging` has no dev data.** PetClinic has no correlation-ID logging, so
+  on the dev set this pattern was tested only by the rule's synthetic tests and one
+  hand-made negative (the default `logback-spring.xml`). It is labelled on the held-out
+  `spring-kafka-microservices-app`, so the held-out run is its first score on real code.
 - **The wrong candidates are hand-made.** The rules never produced a wrong candidate on
   PetClinic, so the 6 negatives were written from the guideline's "doesn't count" cases.
   They show the prompt can reject those cases, not how often a rule makes them.
