@@ -59,11 +59,36 @@ def test_name_in_bootstrap_or_properties_is_found(tmp_path):
     assert sorted(by_name(scan(tmp_path, "r", COMMIT))) == ["first", "second"]
 
 
-def test_two_services_with_the_same_name_is_an_error(tmp_path):
+def test_services_sharing_a_config_name_are_named_after_their_folders(tmp_path):
+    # A copy-pasted spring.application.name (ecommerce-app has three "product-service"s).
     for folder in ("x-one", "x-two"):
         write(tmp_path, f"{folder}/pom.xml", POM)
         write(tmp_path, f"{folder}/src/main/resources/application.yml", app_yml("same"))
-    with pytest.raises(ValueError, match="both named 'same'"):
+    write(tmp_path, "x-three/pom.xml", POM)
+    write(tmp_path, "x-three/src/main/resources/application.yml", app_yml("third"))
+    inv = scan(tmp_path, "r", COMMIT)
+    assert sorted((s.name, s.root, s.name_source) for s in inv.services) == [
+        ("one", "x-one", "folder"),
+        ("third", "x-three", "spring.application.name"),
+        ("two", "x-two", "folder"),
+    ]
+
+
+def test_same_folder_name_after_the_fallback_is_still_an_error(tmp_path):
+    for folder in ("a/svc", "b/svc"):
+        write(tmp_path, f"{folder}/pom.xml", POM)
+        write(tmp_path, f"{folder}/src/main/resources/application.yml", app_yml("same"))
+    with pytest.raises(ValueError, match="both named 'svc'"):
+        scan(tmp_path, "r", COMMIT)
+
+
+def test_fallback_name_taken_by_another_service_is_still_an_error(tmp_path):
+    for folder in ("x-one", "x-two"):
+        write(tmp_path, f"{folder}/pom.xml", POM)
+        write(tmp_path, f"{folder}/src/main/resources/application.yml", app_yml("same"))
+    write(tmp_path, "x-three/pom.xml", POM)
+    write(tmp_path, "x-three/src/main/resources/application.yml", app_yml("one"))
+    with pytest.raises(ValueError, match="both named 'one'"):
         scan(tmp_path, "r", COMMIT)
 
 
