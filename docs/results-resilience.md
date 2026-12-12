@@ -77,10 +77,11 @@ the Experiment 1 cache).
 
 ## Known gaps
 
-- **`saga` has no real data.** Neither PetClinic nor the course repo has a saga, so it is
-  tested only on the synthetic fixture, whose labels the rule owner wrote from the same
-  guideline the rule follows. Its accuracy on real code is unknown. On the held-out repo every
-  saga candidate would be a false positive.
+- **`saga` has no real dev data.** Neither PetClinic nor the course repo has a saga, so on
+  the dev side it is tested only on the synthetic fixture, whose labels the rule owner wrote
+  from the same guideline the rule follows. Real saga labels exist only in the held-out set,
+  on the added repo `distributed-transactions-kafka`; on the course repo every saga candidate
+  is a false positive.
 - **The wrong candidates are hand-made.** The rules never produced a wrong candidate on
   PetClinic, so the 10 negatives were written from the guideline's "doesn't count" cases and
   the rules' documented exclusions. They show the prompt can reject those cases, not how often
