@@ -1,10 +1,10 @@
-# Results: resilience (dev set)
+# Results: resilience
 
-Owner: C (Neil). Patterns: `circuit-breaker-retry` and `health-checks` (automation) and
-`saga` (modularity). Run on 2026-12-04 and 2026-12-05 on the **development set only**:
-PetClinic at `e8b747a`, 10 hand-made wrong candidates, and the synthetic saga fixture
-`tests/fixtures/saga_repo`. The held-out course repo is scored once, in the shared
-held-out run (`docs/heldout-run.md`).
+Owner: Neil. Patterns: `circuit-breaker-retry` and `health-checks` (automation) and
+`saga` (modularity). Experiments ran on 2026-12-04 and 2026-12-05 on the **development set
+only**: PetClinic at `e8b747a`, 10 hand-made wrong candidates, and the synthetic saga fixture
+`tests/fixtures/saga_repo`. The held-out test set was scored once, in the shared held-out run
+(`docs/heldout-run.md`); see "Test set" below.
 
 Claude prompt: `stage3-resilience-v2`, frozen after the v1/v2 comparison in
 `docs/prompt-log.md`. Experiments 1 and 3-5 ran on `main` with #48 reverted (#57), so role,
@@ -23,7 +23,49 @@ answer on all 22, and Haiku was about 15 times cheaper. Running the same input a
 nothing, and asking the same question five times never changed the yes/no answer. Sending
 every file to Claude instead of running the rules first found the same instances but added
 false positives, at 2 to 44 times the cost of the rules + Claude arm. These numbers look perfect, but they are
-**optimistic**; the gaps below explain why.
+**optimistic**; the gaps below explain why. On the held-out test set (below), the rules found
+5 of the 6 labelled instances; Claude removed 1 of the 2 false positives and no true ones.
+
+## Test set (held-out run, 2026-12-06)
+
+Scored once, by Abhi, on 2026-12-06 (`results/heldout/`, see `RUN.md`): rules, then rules +
+Claude with `claude-sonnet-5-5` (#49), the frozen `stage3-resilience-v2`, effort `medium`,
+`--no-fallbacks`. Nothing was changed or re-run because of the results. Resilience's share of
+the run: 7 Claude calls, **$0.0275** (of $0.1192 in total).
+
+Each added repo is scored only on the patterns it was labelled for (`LABELLING_LOG.md`).
+
+| Repo | Pattern | Labels | Rules only P / R | Rules + Claude P / R |
+|---|---|---|---|---|
+| course repo (`week6-events`) | all three | 0 | no candidates, so no false positives | same |
+| `distributed-transactions-kafka` | `health-checks` | 3 | 1.00 / 1.00 (3 of 3) | 1.00 / 1.00 |
+| `distributed-transactions-kafka` | `saga` | 1 | n/a / **0.00** (no candidates) | n/a / 0.00 |
+| `spring-kafka-microservices-app` | `circuit-breaker-retry` | 2 | 0.50 / 1.00 (2 TP, 2 FP) | 0.67 / 1.00 (2 TP, 1 FP) |
+| **All resilience test labels** | | **6** | **0.71 / 0.83** (5 TP, 2 FP) | **0.83 / 0.83** (5 TP, 1 FP) |
+
+**Where the test set differs from dev** (written down, not fixed: rules and prompts stay frozen):
+
+- **`health-checks` behaves as on dev.** Each service declares `spring-boot-starter-actuator`
+  in its own `build.gradle`, and Claude confirmed all 3.
+- **`circuit-breaker-retry`: both labelled units found, but one block came out as three
+  candidates.** The label covers the whole `resilience4j:` block in order-service's
+  `application.yaml` (lines 50-73) as one unit. The YAML rule emitted its `circuitbreaker`
+  (51-61), `timelimiter` (63-66) and `retry` (69-73) sub-blocks separately, because comment
+  lines sit between them and the rule only merges blocks that touch. One-to-one matching
+  counts the two extras as false positives. Claude rejected the `timelimiter` piece on its own
+  ("a timeout alone", item 1 of the v2 "NOT credit" list) and kept the `retry` piece, which is
+  genuine retry but a duplicate unit. On dev, PetClinic's filter lists had no such gaps.
+- **`saga`: the one real saga was missed.** It's a status-driven choreography: order-service
+  publishes new orders (`KafkaTemplate` in `OrderController` and `OrderGeneratorService`) and
+  joins the payment and stock replies in Kafka Streams (`OrderServiceApplication`), where
+  `OrderManagementService` sets `ROLLBACK` if only one side rejected; payment-service and
+  stock-service undo their reservations inside their ordinary `@KafkaListener` on `orders`
+  when the status is `ROLLBACK`. The rule flags a starter only if that service has its own
+  listener for a failure-named event that calls an undo method, and it doesn't read Kafka
+  Streams (a documented limitation). The synthetic fixture (3 of 3 on dev) had no
+  status-driven choreography, so the dev saga numbers were optimistic, as flagged below.
+- **Claude helped a little and cost little.** Across the 7 resilience candidates it removed 1
+  false positive and no true positive.
 
 ## What we found
 
