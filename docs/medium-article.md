@@ -26,10 +26,10 @@ We tested two ideas against each other. One is classic static analysis: hand-wri
 
 We started from twelve technical credit patterns in six categories, three per team member:
 
-- **Observability:** distributed tracing, structured (correlation-ID) logging, custom metrics
-- **API stability and modularity:** immutable data contracts, versioned APIs, versioned event schemas
-- **Resilience:** circuit breakers and retries, health checks, sagas
-- **Abstraction and configurability:** an API gateway, externalised configuration, feature flags
+- Observability: distributed tracing, structured (correlation-ID) logging, custom metrics
+- API stability and modularity: immutable data contracts, versioned APIs, versioned event schemas
+- Resilience: circuit breakers and retries, health checks, sagas
+- Abstraction and configurability: an API gateway, externalised configuration, feature flags
 
 Each owner wrote the detection rules for their own patterns.
 
@@ -39,8 +39,8 @@ A detector's accuracy only means something against an answer key it didn't help 
 
 Two rules kept the labels honest:
 
-- **Nobody labels their own patterns.** We used a ring: each person's patterns were labelled by a teammate, a second teammate re-labelled a random 20% sample blind, and a third settled any disagreement.
-- **Every ruling is written down.** When a hard case came up (are DTOs that only an outside client sees "contracts"?), the decision went into the guideline's change log, so the next labeller applies the same rule.
+- Nobody labels their own patterns: We used a ring: each person's patterns were labelled by a teammate, a second teammate re-labelled a random 20% sample blind, and a third settled any disagreement.
+- Every ruling is written down: When a hard case came up (are DTOs that only an outside client sees "contracts"?), the decision went into the guideline's change log, so the next labeller applies the same rule.
 
 ### A development set and a held-out test set
 
@@ -127,9 +127,9 @@ This is the only stage that calls a model. For each candidate, Claude gets the s
 
 Three design choices matter here.
 
-- **One frozen prompt per area.** Each area wrote two prompt versions and compared them on the dev set only, with a rule for choosing the winner fixed *before* running. The winning version teaches the guideline's "doesn't count" cases explicitly. For example, the resilience prompt's first "not credit" item is *"A timeout alone: it fails fast but doesn't retry or open a breaker."* Given a hand-made wrong candidate that was only a timeout, Claude answered: *"Only a timeout(Duration.ofSeconds(2)) is applied; it fails fast but does not retry, open a circuit breaker, or invoke a fallback, which is listed as not credit."*
-- **Confidence is self-reported.** `tc_confidence` (1 to 5) is Claude's own rating, returned in the same JSON. We never calibrated it, so we treat it as a hint, not a probability.
-- **Two caches.** Our own response cache stores every answer under a key made of the prompt, the model and the settings, so an identical request costs nothing. Separately, Anthropic's prompt caching reuses the long, shared system prompt across calls, which roughly halves the cost of first runs. Every call is logged with its tokens and dollars, and those logs feed the cost report.
+- One frozen prompt per area: Each area wrote two prompt versions and compared them on the dev set only, with a rule for choosing the winner fixed *before* running. The winning version teaches the guideline's "doesn't count" cases explicitly. For example, the resilience prompt's first "not credit" item is *"A timeout alone: it fails fast but doesn't retry or open a breaker."* Given a hand-made wrong candidate that was only a timeout, Claude answered: *"Only a timeout(Duration.ofSeconds(2)) is applied; it fails fast but does not retry, open a circuit breaker, or invoke a fallback, which is listed as not credit."*
+- Confidence is self-reported: `tc_confidence` (1 to 5) is Claude's own rating, returned in the same JSON. We never calibrated it, so we treat it as a hint, not a probability.
+- Two caches: Our own response cache stores every answer under a key made of the prompt, the model and the settings, so an identical request costs nothing. Separately, Anthropic's prompt caching reuses the long, shared system prompt across calls, which roughly halves the cost of first runs. Every call is logged with its tokens and dollars, and those logs feed the cost report.
 
 ### Stages 4 and 5: Evaluate and report
 
@@ -179,22 +179,22 @@ On abstraction, observability and resilience, both models gave the same verdict 
 
 Re-running any area's full experiment used **zero new tokens and cost $0**, because every answer came from the response cache. Asked the same question five times, Haiku's yes/no never changed, except on three borderline contracts classes. One of them got "yes" only 2 times out of 5.
 
-We later tested what fixes that. We added **service context** to the prompt: the service's role, which other services call it, and the file's git history. With context, Haiku's contracts recall on the dev set went from **0.81 to 0.94**, and all three unstable answers became 5 out of 5. Without context, Claude had rejected them as "used in a single service". The context line *"Downstream consumers: 2 (api-gateway, genai-service)"* supplied exactly the cross-service evidence the snippet lacked.
+After the held-out run, so it couldn't affect the scored results, we tested what fixes that. We added **service context** to the prompt: the service's role, which other services call it, and the file's git history. With context, Haiku's contracts recall on the dev set went from **0.81 to 0.94**, and all three unstable answers became 5 out of 5. Without context, Claude had rejected them as "used in a single service". The context line *"Downstream consumers: 2 (api-gateway, genai-service)"* supplied exactly the cross-service evidence the snippet lacked.
 
 ### The held-out test: where the rules fit, they worked; where they didn't, nothing did
 
 On the held-out set (32 labels across 9 patterns), scored once on Sonnet for **$0.12 in total**:
 
-- **Recall was 1.00 on 6 of the 9 patterns:** tracing, structured logging, event schemas, health checks, circuit breakers, and the course repository's 11 data contracts.
-- **Precision was 1.00 on 4 patterns.** Contracts dropped to 0.61 and circuit breakers to 0.50.
-- **Three patterns were missed completely:** the gateway (1 label), sagas (1) and externalised configuration (6). For all three, the rules produced no candidate at all.
-- **Claude removed 1 of the 9 false finds**, lifting circuit breakers from 0.50 to 0.67.
+- Recall was 1.00 on 6 of the 9 patterns: tracing, structured logging, event schemas, health checks, circuit breakers, and the course repository's 11 data contracts.
+- Precision was 1.00 on 4 patterns: Contracts dropped to 0.61 and circuit breakers to 0.50.
+- Three patterns were missed completely: the gateway (1 label), sagas (1) and externalised configuration (6). For all three, the rules produced no candidate at all.
+- Claude removed 1 of the 9 false finds, lifting circuit breakers from 0.50 to 0.67.
 
 Every miss traces back to a rule meeting code written in a way it wasn't designed for:
 
-- **Externalised configuration** in one repository is switched on only at container start, in each service's Docker run script (`-Dspring.config.import=optional:configserver:...`). The line in `application.yml` is commented out. The rule reads config files, not run scripts.
-- **The saga** was a status-driven choreography. The order service joins replies in a Kafka Streams pipeline and marks orders for rollback, and the other services undo their steps inside ordinary listeners. The rule expected a starting service with its own compensating listener, and doesn't read Kafka Streams.
-- **The gateway** in the course repository forwards requests over a message broker instead of declaring Spring Cloud Gateway routes, which is what the rule looks for.
+- Externalised configuration in one repository is switched on only at container start, in each service's Docker run script (`-Dspring.config.import=optional:configserver:...`). The line in `application.yml` is commented out. The rule reads config files, not run scripts.
+- The saga was a status-driven choreography. The order service joins replies in a Kafka Streams pipeline and marks orders for rollback, and the other services undo their steps inside ordinary listeners. The rule expected a starting service with its own compensating listener, and doesn't read Kafka Streams.
+- The gateway in the course repository forwards requests over a message broker instead of declaring Spring Cloud Gateway routes, which is what the rule looks for.
 
 The precision drops follow the same theme. Six of contracts' seven false finds were data classes used only by an outside client, or only inside one service; the seventh was a topic-setup class, not a message. Nothing in the snippet showed *who reads them*, so neither the rule nor Claude could tell. Circuit breakers' false finds came from one configuration block that the rule split into three candidates.
 
@@ -202,13 +202,13 @@ The precision drops follow the same theme. Six of contracts' seven false finds w
 
 ## Limitations
 
-- **Small samples.** Patterns have 1 to 16 labels each. A perfect score on one gateway proves very little.
-- **Optimistic dev numbers.** The rules, the prompts and the labels all follow the same guideline, and the rules were tuned on PetClinic.
-- **A thin test set.** Even after adding three repositories, feature flags and custom metrics have no held-out positives, so their accuracy is unknown. Feature flags only appeared in single-app demos, never in a microservice repository we could find.
-- **Close domains.** Most test repositories are checkout or ordering systems over Kafka.
-- **Labels we didn't fully blind.** A few second labels were made after seeing a pre-labelling survey of the repository. We flagged those in the log, but they weaken the agreement numbers slightly.
-- **Self-reported confidence.** Claude's 1–5 rating is uncalibrated.
-- **Agreement statistics on a skewed sample.** On PetClinic, 9 of 11 sampled labels agreed, but Cohen's kappa came out at 0.00, because almost every sampled label is a "yes" and kappa is unstable with so few "no"s. Held-out, 12 of 12 agreed.
+- Small samples: Patterns have 1 to 16 labels each. A perfect score on one gateway proves very little.
+- Optimistic dev numbers: The rules, the prompts and the labels all follow the same guideline, and the rules were tuned on PetClinic.
+- A thin test set: Even after adding three repositories, feature flags and custom metrics have no held-out positives, so their accuracy is unknown. Feature flags only appeared in single-app demos, never in a microservice repository we could find.
+- Close domains: Most test repositories are checkout or ordering systems over Kafka.
+- Labels that weren't fully blind: one second labeller had already seen the primary label, and two other second labels were made after a survey we ran to choose the extra test repositories. We flagged them, but they weaken the agreement numbers slightly.
+- Self-reported confidence: Claude's 1–5 rating is uncalibrated.
+- Agreement statistics on a skewed sample: On PetClinic, 9 of 11 sampled labels agreed, but Cohen's kappa came out at 0.00, because almost every sampled label is a "yes" and kappa is unstable with so few "no"s. Held-out, 12 of 12 agreed.
 
 ---
 
@@ -216,13 +216,13 @@ The precision drops follow the same theme. Six of contracts' seven false finds w
 
 Each of these comes straight from a result above:
 
-- **Read configuration set at launch.** Teach the externalised-config rule to read Docker and run scripts. It missed all 6 held-out labels.
-- **Detect choreography sagas.** Handle event-driven sagas with no orchestrator, including Kafka Streams.
-- **Widen the gateway rule** beyond Spring Cloud Gateway route declarations.
-- **Show who reads a record.** Put the receiving call into the contracts snippet. That's the gap behind both Haiku's dev misses and the held-out false finds.
-- **Make service context the default,** and test it on held-out data. On the dev set it fixed Haiku's weakest area.
-- **Put team rulings into the prompts.** Claude kept five data classes our guideline had explicitly ruled out.
-- **Try the Batch API** for cheaper bulk runs.
+- Read configuration set at launch: Teach the externalised-config rule to read Docker and run scripts. It missed all 6 held-out labels.
+- Detect choreography sagas: Handle event-driven sagas with no orchestrator, including Kafka Streams.
+- Widen the gateway rule beyond Spring Cloud Gateway route declarations.
+- Show who reads a record: Put the receiving call into the contracts snippet. That's the gap behind both Haiku's dev misses and the held-out false finds.
+- Make service context the default, and test it on held-out data. On the dev set it fixed Haiku's weakest area.
+- Put team rulings into the prompts: Claude kept five data classes our guideline had explicitly ruled out.
+- Try the Batch API for cheaper bulk runs.
 
 ---
 
@@ -230,14 +230,14 @@ Each of these comes straight from a result above:
 
 Everything is in the repository: **https://github.com/Vatsalya2003/Tc_Detector**
 
-- **The pipeline:** scanner, 12 rules, the Claude wrapper (with response cache, cost log and the everything-to-Claude mode), evaluator and cost report. 705 offline unit tests, run on every pull request.
-- **The candidate and label formats,** as JSON Schemas with validators. Add a rule and the rest of the pipeline just works.
-- **The labelling kit:** the guideline with edge cases and a change log, plus an agreement tool that draws the blind sample, merges answers and computes kappa.
-- **74 labels across 5 repositories,** each pinned to an exact commit.
-- **A held-out runbook:** the step-by-step scored run, with a guard that refuses to run rules on a test repository by accident.
-- **Every experiment's raw outputs,** prompts and prompt log. Re-running any of them is free, thanks to the cache.
+- The pipeline: scanner, 12 rules, the Claude wrapper (with response cache, cost log and the everything-to-Claude mode), evaluator and cost report. 705 offline unit tests, run on every pull request.
+- The candidate and label formats, as JSON Schemas with validators. Add a rule and the rest of the pipeline just works.
+- The labelling kit: the guideline with edge cases and a change log, plus an agreement tool that draws the blind sample, merges answers and computes kappa.
+- 74 labels across 5 repositories, each pinned to an exact commit.
+- A held-out runbook: the step-by-step scored run, with a guard in the resilience rules and the everything-to-Claude tool that refuses to run on a test repository unless explicitly told to.
+- Every experiment's raw outputs, prompts and prompt log. Re-running any of them is free, thanks to the cache.
 
-In total, every experiment in this article cost **about $1.04** in Claude calls.
+In total, every experiment in this article cost **about $1** in Claude calls.
 
 ---
 
